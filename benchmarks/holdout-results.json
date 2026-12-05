@@ -1,0 +1,231 @@
+{
+  "command": ".venv/bin/python aot_agent_full.py eval --port 23 --holdout --days 30",
+  "run_date": "2026-12-05",
+  "port": 23,
+  "model": "mistralai/Timestral-123M (default; TIMESTRAL_MODEL unset)",
+  "horizon_days": 7,
+  "history": "full available history (AOT_HISTORY_DAYS unset)",
+  "as_of_window": {
+    "start": "2026-10-30",
+    "end": "2026-11-28"
+  },
+  "n_dates": 30,
+  "summary": {
+    "mean_mae_reports_per_day": 346855,
+    "mean_mape": 0.354,
+    "mean_band_coverage_p10_p90": 0.77,
+    "band_target": 0.8
+  },
+  "dates": [
+    {
+      "as_of": "2026-10-30",
+      "mae": 264369,
+      "mape": 0.494,
+      "coverage": 0.43,
+      "peak_actual": 769931
+    },
+    {
+      "as_of": "2026-10-31",
+      "mae": 144417,
+      "mape": 0.27399999999999997,
+      "coverage": 1.0,
+      "peak_actual": 769931
+    },
+    {
+      "as_of": "2026-11-01",
+      "mae": 199781,
+      "mape": 0.379,
+      "coverage": 0.57,
+      "peak_actual": 703346
+    },
+    {
+      "as_of": "2026-11-02",
+      "mae": 86213,
+      "mape": 0.152,
+      "coverage": 1.0,
+      "peak_actual": 723653
+    },
+    {
+      "as_of": "2026-11-03",
+      "mae": 112221,
+      "mape": 0.18600000000000003,
+      "coverage": 1.0,
+      "peak_actual": 846553
+    },
+    {
+      "as_of": "2026-11-04",
+      "mae": 134767,
+      "mape": 0.239,
+      "coverage": 1.0,
+      "peak_actual": 846553
+    },
+    {
+      "as_of": "2026-11-05",
+      "mae": 93978,
+      "mape": 0.149,
+      "coverage": 1.0,
+      "peak_actual": 846553
+    },
+    {
+      "as_of": "2026-11-06",
+      "mae": 105210,
+      "mape": 0.158,
+      "coverage": 1.0,
+      "peak_actual": 846553
+    },
+    {
+      "as_of": "2026-11-07",
+      "mae": 117319,
+      "mape": 0.198,
+      "coverage": 1.0,
+      "peak_actual": 846553
+    },
+    {
+      "as_of": "2026-11-08",
+      "mae": 160975,
+      "mape": 0.245,
+      "coverage": 0.86,
+      "peak_actual": 908610
+    },
+    {
+      "as_of": "2026-11-09",
+      "mae": 600649,
+      "mape": 0.373,
+      "coverage": 0.86,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-10",
+      "mae": 855889,
+      "mape": 0.526,
+      "coverage": 0.29,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-11",
+      "mae": 875304,
+      "mape": 0.46,
+      "coverage": 0.57,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-12",
+      "mae": 878395,
+      "mape": 0.426,
+      "coverage": 0.43,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-13",
+      "mae": 906219,
+      "mape": 0.449,
+      "coverage": 0.43,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-14",
+      "mae": 1030940,
+      "mape": 0.53,
+      "coverage": 0.29,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-15",
+      "mae": 953733,
+      "mape": 0.45299999999999996,
+      "coverage": 0.43,
+      "peak_actual": 3748789
+    },
+    {
+      "as_of": "2026-11-16",
+      "mae": 267886,
+      "mape": 0.263,
+      "coverage": 1.0,
+      "peak_actual": 2447814
+    },
+    {
+      "as_of": "2026-11-17",
+      "mae": 315745,
+      "mape": 0.344,
+      "coverage": 1.0,
+      "peak_actual": 1247825
+    },
+    {
+      "as_of": "2026-11-18",
+      "mae": 275495,
+      "mape": 0.408,
+      "coverage": 0.86,
+      "peak_actual": 1247825
+    },
+    {
+      "as_of": "2026-11-19",
+      "mae": 304950,
+      "mape": 0.424,
+      "coverage": 0.86,
+      "peak_actual": 1247825
+    },
+    {
+      "as_of": "2026-11-20",
+      "mae": 315141,
+      "mape": 0.46399999999999997,
+      "coverage": 0.86,
+      "peak_actual": 1247825
+    },
+    {
+      "as_of": "2026-11-21",
+      "mae": 245251,
+      "mape": 0.505,
+      "coverage": 0.86,
+      "peak_actual": 1204405
+    },
+    {
+      "as_of": "2026-11-22",
+      "mae": 283223,
+      "mape": 0.618,
+      "coverage": 0.71,
+      "peak_actual": 1009514
+    },
+    {
+      "as_of": "2026-11-23",
+      "mae": 247010,
+      "mape": 0.53,
+      "coverage": 0.71,
+      "peak_actual": 1009514
+    },
+    {
+      "as_of": "2026-11-24",
+      "mae": 330685,
+      "mape": 0.741,
+      "coverage": 0.43,
+      "peak_actual": 645073
+    },
+    {
+      "as_of": "2026-11-25",
+      "mae": 57524,
+      "mape": 0.098,
+      "coverage": 1.0,
+      "peak_actual": 645073
+    },
+    {
+      "as_of": "2026-11-26",
+      "mae": 45508,
+      "mape": 0.077,
+      "coverage": 1.0,
+      "peak_actual": 645073
+    },
+    {
+      "as_of": "2026-11-27",
+      "mae": 94054,
+      "mape": 0.228,
+      "coverage": 0.86,
+      "peak_actual": 645073
+    },
+    {
+      "as_of": "2026-11-28",
+      "mae": 102788,
+      "mape": 0.242,
+      "coverage": 0.86,
+      "peak_actual": 645073
+    }
+  ]
+}
