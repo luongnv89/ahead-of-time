@@ -19,5 +19,6 @@ jobs:
         run: python aot_agent_full.py --help
       - name: Load datasets into chdb
         run: python aot_agent_full.py load
-      - name: Offline propose (plumbing, no LLM)
-        run: python aot_agent_full.py propose --port 23 --offline
+      # NOTE: `propose` (even --offline) verifies ATT&CK IDs against a live mitre-mcp
+      # server by design (see AGENTS.md hard constraints), so it is not part of CI.
+      # Run it locally with: mitre-mcp --http --port 8000, then propose --offline.
