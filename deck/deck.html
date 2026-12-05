@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ahead of Time — Ahead of Time: A Hackathon by Mistral and ClickHouse</title>
+<!-- Diagrams only: Mermaid via CDN, dark theme matching the deck palette.
+     Everything else (text, tables, placeholder frames) is offline by design:
+     no external fonts or images. Screenshots stay as dashed placeholder frames. -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 <style>
-  /* Offline by design: no external fonts, scripts or images. Images go in deck/assets/ and are linked relatively. */
-  :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; }
+  :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; --good: #4ade80; --warn: #fbbf24; }
   * { box-sizing: border-box; }
   html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
@@ -15,19 +18,34 @@
   .slide.active { display: flex; }
   h1 { font-size: clamp(40px, 6vw, 84px); line-height: 1.05; margin: 0 0 3vh; }
   h2 { font-size: clamp(32px, 4.2vw, 60px); line-height: 1.1; margin: 0 0 3vh; }
+  .kicker { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--accent);
+    font-size: clamp(13px, 1.5vw, 21px); letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 1.2vh; }
   p, li { font-size: clamp(24px, 2.4vw, 36px); line-height: 1.35; color: var(--muted); }
   ul { margin: 0; padding-left: 1.2em; }
   .accent { color: var(--accent); }
-  img, video { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; }
-  .shots { display: flex; gap: 2vw; align-items: center; }
-  .shots img, .shots video { max-width: 48%; max-height: 50vh; }
+  .good { color: var(--good); }
   .notes { display: none; }
   .counter { position: fixed; right: 2vw; bottom: 2vh; font-size: 18px; color: var(--muted); }
-  /* Architecture diagram: simple inline box layout (offline, no images) */
-  .arch { font-size: clamp(14px, 1.5vw, 22px); line-height: 1.3; color: var(--muted);
-    font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; margin: 0; }
-  .arch b { color: var(--fg); }
-  .arch .a { color: var(--accent); }
+  /* Placeholder frames for screenshots/recordings (assets/ is empty by design) */
+  .ph { border: 2px dashed #475569; border-radius: 10px; padding: 3vh 2vw; text-align: center;
+    color: #64748b; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(14px, 1.6vw, 22px); line-height: 1.5; background: rgba(30,41,59,.35); }
+  .ph b { color: var(--accent); font-weight: 600; }
+  /* Mermaid diagram blocks — theme config lives ONLY in the mermaid.initialize call at the bottom */
+  .mer { text-align: center; }
+  .mer .mermaid { display: inline-block; text-align: left; }
+  .mer svg { max-width: 100%; height: auto; }
+  .mer .fallback { display: none; color: #64748b; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(13px, 1.5vw, 20px); }
+  .strip { border: 1px solid #334155; border-radius: 8px; background: #1e293b;
+    padding: 1vh 1vw; margin-top: 1.6vh; text-align: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted);
+    font-size: clamp(12px, 1.4vw, 20px); }
+  .strip b { color: var(--accent); }
+  .statline { display: flex; gap: 2vw; margin-top: 2.4vh; flex-wrap: wrap; }
+  .stat { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted);
+    font-size: clamp(13px, 1.5vw, 21px); }
+  .stat b { color: var(--accent); font-size: 1.15em; }
   /* Benchmark tables (offline, no images) */
   .bmtabs { display: flex; gap: 3vw; align-items: flex-start; }
   .bmtab { flex: 1; }
@@ -38,7 +56,10 @@
   table.bm td { color: var(--muted); text-align: right; padding: 0.4vh 0.8vw; border-bottom: 1px solid #1e293b; }
   table.bm td:first-child, table.bm th:first-child { text-align: left; }
   table.bm tr.win td { color: var(--fg); background: #1e293b; }
-  table.bm tr.win td:first-child::before { content: "★ "; color: var(--accent); }
+  table.bm tr.win td:first-child::before { content: "\2605 "; color: var(--accent); }
+  /* Inline SVG charts (MAE comparison — Mermaid has no line charts) */
+  .chart { text-align: center; }
+  .chart svg { max-width: 100%; height: auto; }
   @media print {
     @page { size: 13.333in 7.5in; margin: 0; }
     .slide { display: flex !important; width: 13.333in; height: 7.5in; overflow: hidden; page-break-after: always; break-after: page; }
@@ -48,53 +69,248 @@
 </head>
 <body>
 
+<!-- Slide 1: title -->
 <section class="slide">
   <h1>Ahead of Time</h1>
   <p class="accent">Forecast the next internet attack wave — then prescribe the operator action, with a human in the loop.</p>
+  <p><span class="accent">1 Collect</span> · <span class="accent">2 Forecast</span> · <span class="accent">3 Prescribe</span> · <span class="accent">4 Human decision</span> · <span class="accent">5 Execute</span> · <span class="accent">6 Learn</span></p>
+  <p><span class="accent">ClickHouse Cloud</span> collects &amp; stores · <span class="accent">Timestral</span> forecasts · <span class="accent">Mistral Large 4</span> prescribes · <span class="accent">Langfuse</span> traces every phase</p>
   <p>Luong &amp; teammates · Paris, Dec 5 2026</p>
-  <aside class="notes">Team: Luong (build, pitch) + teammates (demo UI, approval gate). One-line pitch: an agent team forecasts botnet scanning with Timestral, then a decider writes the prescription — or stops and asks a human. All of it built today at the event; we are upfront about that.</aside>
+  <aside class="notes">Team: Luong (build, pitch) + teammates (demo UI, approval gate). One-line pitch: an agent team forecasts botnet scanning with Timestral, then a decider writes the prescription — or stops and asks a human. All of it built today at the event; we are upfront about that. The whole deck follows one spine: 1 Collect · 2 Forecast · 3 Prescribe · 4 Human decision · 5 Execute · 6 Learn.</aside>
 </section>
 
+<!-- Slide 2: problem -->
 <section class="slide">
+  <p class="kicker">Why we built it</p>
   <h2>Operators see the wave only after it breaks</h2>
   <p>Botnet scanning sweeps hit the whole internet. Today the data shows the wave <span class="accent">after</span> the scan.</p>
-  <aside class="notes">One person, one pain: a network operator watching DShield/ISC numbers sees scanning activity rise — but the public data lags. Nobody asks the system: what is coming next week, and what should I do about it? The demo uses 21 port series (SANS ISC porthistory, 2023-01-01 to 2026-12-04, ~1,434 days each).</aside>
+  <p>Our ground truth: <span class="accent">21 ISC honeypot ports</span> · ~1,434 days each · 2023-01-01 → 2026-12-05.</p>
+  <aside class="notes">One person, one pain: a network operator watching DShield/ISC numbers sees scanning activity rise — but the public data lags. Nobody asks the system: what is coming next week, and what should I do about it? The demo uses 21 port series (SANS ISC porthistory: 21,22,23,25,80,110,111,135,137,139,143,443,445,5432,3306,3389,5900,27017,8080,53,1433 — datasets/isc_port_*.csv), ~1,434 days each, loaded as 30,134 rows in ClickHouse Cloud aot.attacks.</aside>
 </section>
 
+<!-- Slide 3: architecture — Mermaid flowchart, left to right in spine order -->
 <section class="slide">
-  <h2>The decider stopped and asked instead of guessing</h2>
-  <!-- Demo cue: live demo of proposal d81bdcc1 (port 23, as-of 2026-09-08). -->
-  <!-- BEFORE THE PITCH: record a 20-30 s clip of the run (proposal screen → Langfuse trace),
-       save as assets/backup.mp4, or cut the .shots div and let the live demo carry the slide. -->
-  <div class="shots">
-    <video src="assets/backup.mp4" autoplay muted loop playsinline></video>
+  <p class="kicker">Architecture</p>
+  <h2>Four resources, one pipeline, a human at the gate</h2>
+  <div class="mer">
+    <pre class="mermaid">
+flowchart LR
+  subgraph C1["1 COLLECT"]
+    ISC["ISC API<br/>21 port series"] --> CH[("ClickHouse Cloud<br/>aot.attacks · aot.intel<br/>aot.forecasts · aot.events")]
+  end
+  subgraph C2["2 FORECAST"]
+    TRG{"Fresh data<br/>trigger"} --> TIM["Timestral<br/>median + p10–p90<br/>logged to aot.forecasts"]
+  end
+  subgraph C3["3 PRESCRIBE"]
+    MIS["Mistral Large 4<br/>context + decider<br/>mitre-mcp + geo/ASN"] --> PRE["prescription<br/>or ask_human"]
+  end
+  subgraph C4["4 HUMAN DECISION"]
+    GATE{{"Operator gate<br/>approve / reject<br/>typed TTY confirm"}}
+  end
+  subgraph C5["5 EXECUTE"]
+    EXE["Dry-run execute<br/>decision recorded<br/>in aot.events"]
+  end
+  subgraph C6["6 LEARN"]
+    SCORE["Score<br/>prediction vs actual"]
+  end
+  CH --> TRG
+  TIM --> MIS
+  PRE --> GATE
+  GATE --> EXE
+  EXE --> SCORE
+  LF(["Langfuse — one trace per run:<br/>latency, tokens, cost + 2 scored evals"])
+  SCORE -. traced .-> LF
+    </pre>
+    <p class="fallback">Diagram needs network (Mermaid CDN). Fallback read: ISC → ClickHouse Cloud → fresh-data trigger → Timestral forecast → Mistral prescription → operator gate → dry-run execute → score; every phase traced in Langfuse.</p>
   </div>
-  <aside class="notes">DEMO CUE — live: replay 2026-09-08, run `propose --port 23 --as-of 2026-09-08`. Forecast p90 hits 1.3x the 7-day average (670,108 vs 514,846) — just over the 1.25x escalation threshold — but the latest actual is normal and per-source intensity is mixed, so the decider STOPPED AND ASKED a specific question (with 3 verified ATT&CK techniques and BG/RU/US source context) instead of guessing. ask_human is a first-class action. BEFORE THE PITCH: record a 20-30 s backup clip of the run (proposal screen → Langfuse trace) and save to deck/assets/backup.mp4 — or cut the .shots div and let the live demo carry the slide.</aside>
+  <aside class="notes">Read left to right in spine order, one resource per job. 1 Collect: ISC data lands in ClickHouse Cloud — the data lives in ClickHouse and SQL does the aggregation (aot.attacks, aot.intel, aot.ipinfo). 2 Forecast: fresh data in ClickHouse triggers Timestral; every forecast is logged to the aot.forecasts ledger with model + timestamp. 3 Prescribe: Mistral Large 4 agents turn forecast + ATT&CK context (mitre-mcp, geo/ASN) into an operator prescription — or stop and ask (ask_human). 4 Human decision: the operator approves or rejects at a TTY gate; the decision is recorded in aot.events. 5 Execute: approved decisions run dry-run only. 6 Learn: score prediction vs actual; evals in Langfuse. A deterministic guardrail re-verifies every ATT&CK technique ID through mitre-mcp — invalid IDs make the proposal invalid.</aside>
 </section>
 
+<!-- Slide 4: phase 1 collect — ClickHouse storage + Langfuse tracing -->
 <section class="slide">
-  <h2>One orchestrator, three agents, a human gate</h2>
-  <pre class="arch"><b>ORCHESTRATOR</b> <span class="a">Mistral Large 4</span> — plans the run
-   |        |             |
-<b>FORECASTER</b> <b>CONTEXT</b>    <b>DECIDER</b>
-Timestral   ATT&amp;CK +     prescription or
-over SQL    geo/ASN      <span class="a">ask_human</span></pre>
-  <aside class="notes">Clear roles. Orchestrator plans (Mistral Large 4). Forecaster uses Timestral over ClickHouse SQL. Context assembles evidence — MITRE ATT&CK via mitre-mcp, DShield intel, geo/ASN. Decider writes the prescription or stops and asks. A deterministic guardrail re-verifies every ATT&CK technique ID through mitre-mcp — invalid IDs make the proposal invalid.</aside>
+  <p class="kicker">1 Collect · traced everywhere</p>
+  <h2>The data lives in ClickHouse — SQL does the aggregation</h2>
+  <div class="bmtabs">
+    <div class="bmtab">
+      <h3>ClickHouse Cloud (aot.*)</h3>
+      <table class="bm">
+        <tr><th>table</th><th>rows</th><th>what</th></tr>
+        <tr><td>aot.attacks</td><td>30,134</td><td>21 ports × ~1,434 days</td></tr>
+        <tr><td>aot.intel</td><td>586k</td><td>DShield notable IPs</td></tr>
+        <tr><td>aot.ipinfo</td><td>—</td><td>geo / ASN context</td></tr>
+        <tr><td>aot.events</td><td>—</td><td>audit: decisions + approvals</td></tr>
+        <tr class="win"><td>aot.forecasts</td><td>96+</td><td>every forecast: model + timestamp</td></tr>
+      </table>
+    </div>
+    <div class="bmtab">
+      <h3>Langfuse — every run traced</h3>
+      <div class="ph">
+        <span><b>SCREENSHOT:</b> Langfuse trace view</span>
+        <span style="display:block; margin-top:1vh;">agent run with spans, tokens, cost + eval scores</span>
+        <span style="display:block; margin-top:1vh; color:#94a3b8;">cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj</span>
+      </div>
+      <p style="font-size:clamp(15px,1.6vw,23px); margin-top:1.5vh;">Per run: ~2–6k input / 1.6–3.4k output tokens · 2 scored evals: action_justified, band_coverage</p>
+    </div>
+  </div>
+  <aside class="notes">Phase 1: everything is collected into ClickHouse Cloud. 30,134 data rows in aot.attacks (21 ports × ~1,434 days), 586k DShield notable-IP rows in aot.intel, geo/ASN in aot.ipinfo, the audit trail in aot.events. SQL does the heavy lifting — per-source 7d/30d intensity ratios across 21 series. Ground rule: aot.forecasts is an append-only ledger — every forecast logged with model, horizon, band and timestamp (96+ rows and counting). Observability: one Langfuse trace per agent run with latency, tokens and cost (~2–6k input + 1.6–3.4k output tokens measured across runs), and two scored evals: action_justified and band_coverage.</aside>
 </section>
 
+<!-- Slide 5: phases 1-2 — live cron pipeline, Mermaid flowchart -->
 <section class="slide">
-  <h2>Everything lands in ClickHouse — and every run in Langfuse</h2>
-  <p>21 series · 393,014 notable IPs · every forecast logged with when + model + band. Per run: ~2–6k input / 1.6–3.4k output tokens, all traced.</p>
-  <aside class="notes">ClickHouse at scale: SQL does the heavy lifting (per-source 7d/30d intensity ratios across 21 series), 30k data rows plus aot.intel (393,014 DShield notable IPs), aot.forecasts stores every forecast — when made, which model, horizon, band (ground rule 1). Observability: one Langfuse trace per agent run with latency, tokens and cost (~2–6k input + 1.6–3.4k output tokens measured across runs, logged in every payload). Two scored Langfuse evals: action_justified and band_coverage. Numbers measured today; the scored eval window is Nov 5–19.</aside>
+  <p class="kicker">1 Collect → 2 Forecast</p>
+  <h2>The pipeline runs itself — fresh data triggers forecasting</h2>
+  <div class="mer">
+    <pre class="mermaid">
+flowchart LR
+  ISC["ISC API<br/>21 port series"] --> FEED["feed_clickhouse.py<br/>cron 06:00<br/>--propose queues"]
+  FEED --> CH[("ClickHouse Cloud<br/>aot.attacks")]
+  CH --> WATCH["auto_forecast.py<br/>cron */5 · data-triggered<br/>idempotent via aot.forecasts"]
+  WATCH --> TIM["Timestral forecast<br/>median + p10–p90<br/>logged to aot.forecasts"]
+  TIM --> PROP["propose<br/>Mistral Large 4<br/>~66 s / port"]
+  PROP --> GATE{{"Human gate<br/>approve / reject<br/>typed TTY"}}
+  GATE --> EXE["Execute<br/>dry-run only"]
+  EXE --> SCORE["Score<br/>after a week<br/>→ Langfuse evals"]
+    </pre>
+    <p class="fallback">Fallback read: ISC API → feed_clickhouse.py (cron 06:00) → ClickHouse → auto_forecast.py (data-triggered, idempotent) → Timestral forecast → propose (Mistral) → human gate → dry-run execute → score.</p>
+  </div>
+  <div class="statline">
+    <div class="stat"><b>20 / 20</b> fresh ports forecast in <b>75 s</b></div>
+    <div class="stat">watcher forecasts only ports with <b>fresh data</b></div>
+    <div class="stat">re-runs are <b>idempotent</b> — the forecast ledger says so</div>
+  </div>
+  <aside class="notes">This pipeline was built and is running today. Phase 1: every morning at 06:00 feed_clickhouse.py pulls the 21 ISC series into ClickHouse (--propose creates the human queue). Phase 2: the auto_forecast.py watcher runs every 5 minutes, is data-triggered — fresh rows in ClickHouse trigger forecasts, only for ports that actually got new data — and stays idempotent by checking the aot.forecasts ledger. Today: 20/20 fresh ports forecast in 75 seconds; a full Mistral proposal takes ~66 s per port. Proposals wait at a TTY gate for a typed approve/reject; execution is dry-run; scoring lands in Langfuse a week later.</aside>
 </section>
 
+<!-- Slide 6: dashboard guided flow — screenshot placeholder -->
 <section class="slide">
+  <p class="kicker">1 Collect → 5 Execute, on screen</p>
+  <h2>The dashboard walks the operator through a run</h2>
+  <div class="bmtabs">
+    <div class="bmtab" style="flex:1.1;">
+      <ul style="font-size:clamp(18px,1.9vw,28px);">
+        <li>History graph + <span class="accent">Run forecast</span> button</li>
+        <li>Step-by-step progress: read → plan → forecast → log → context → decide → gate</li>
+        <li>Dataflow strip lights up: ISC → ClickHouse → Timestral → Context → Decider → human gate</li>
+        <li>Forecast overlay on history: orange dashed median + p10–p90 band + hover</li>
+        <li>Langfuse trace link on completion</li>
+        <li>Proposals tab: approve / reject through the same async run layer</li>
+      </ul>
+    </div>
+    <div class="bmtab">
+      <div class="ph" style="min-height:38vh; display:flex; flex-direction:column; justify-content:center;">
+        <span><b>SCREENSHOT:</b> dashboard guided run</span>
+        <span style="display:block; margin-top:1vh;">history graph → forecast overlay → step progress → trace link</span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">New in the dashboard today: a guided-run panel that mirrors the pipeline phases on screen. Click "Run forecast" and watch each step light up — read, plan, forecast, log, context, decide, gate — while a dataflow strip mirrors ISC → ClickHouse → Timestral → Context → Decider → human gate. On completion the forecast overlays the history chart as an orange dashed median with a p10–p90 band (hover for values) and a Langfuse trace link appears. The proposals tab lists queued proposals; the operator approves or rejects there (phase 4) through the same async run layer as the CLI. Demo: open the dashboard, run one port end-to-end, click through to the trace.</aside>
+</section>
+
+<!-- Slide 7: phase 3 prescribe — ask_human moment, Mermaid sequence diagram -->
+<section class="slide">
+  <p class="kicker">3 Prescribe · the ask_human moment</p>
+  <h2>The decider stopped and asked instead of guessing</h2>
+  <div class="bmtabs">
+    <div class="bmtab" style="flex:1.25;">
+      <div class="mer">
+        <pre class="mermaid">
+sequenceDiagram
+  participant O as Orchestrator (Mistral)
+  participant F as Timestral
+  participant D as Decider (Mistral)
+  participant H as Operator
+  O->>F: forecast port 23, as-of 2026-09-08
+  F-->>D: p90 = 670,108 (1.3× 7-day avg)
+  Note over D: threshold 1.25× exceeded,<br/>but latest actual normal — mixed evidence
+  D->>H: ask_human — 3 verified ATT&CK techniques,<br/>BG/RU/US source context
+  H-->>D: answer (waits — no guess)
+  D->>O: proposal parked at the gate
+        </pre>
+        <p class="fallback">Fallback read: orchestrator asks Timestral for a port-23 forecast; p90 hits 1.3× the 7-day average, over the 1.25× threshold — but the latest actual is normal, so the decider stops and asks the operator instead of guessing, then waits.</p>
+      </div>
+    </div>
+    <div class="bmtab">
+      <div class="ph" style="min-height:30vh; display:flex; flex-direction:column; justify-content:center;">
+        <span><b>SCREENSHOT:</b> 20–30 s run clip — proposal screen → Langfuse trace</span>
+        <span style="display:block; margin-top:1vh;">(record as deck/assets/backup.mp4 before the pitch, or let the live demo carry the slide)</span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">DEMO CUE — live: replay 2026-09-08, run `propose --port 23 --as-of 2026-09-08`. Forecast p90 hits 1.3x the 7-day average (670,108 vs 514,846) — just over the 1.25x escalation threshold — but the latest actual is normal and per-source intensity is mixed, so the decider STOPPED AND ASKED a specific question (with 3 verified ATT&CK techniques and BG/RU/US source context) instead of guessing. ask_human is a first-class action in the prescribe phase. BEFORE THE PITCH: record a 20-30 s backup clip of the run (proposal screen → Langfuse trace) and save to deck/assets/backup.mp4 — then swap this placeholder for the video, or cut the frame and let the live demo carry the slide.</aside>
+</section>
+
+<!-- Slide 8: phases 4-5 — human decision + execute, live example -->
+<section class="slide">
+  <p class="kicker">4 Human decision → 5 Execute</p>
+  <h2>The decision comes with its range — and a human says yes</h2>
+  <p>Every prescription carries its uncertainty; approve requires a typed confirmation; execution is dry-run only. The decision itself is recorded in <span class="accent">aot.events</span>.</p>
+  <p style="font-size:clamp(18px,2vw,30px);">Live example — proposal <span class="accent">d9f0f797</span>: port 445 · raise_alert_level · p90 peak 42,139 on 2026-12-07 (<span class="accent">1.56×</span> last-7 avg) · techniques T1046/T1190/T1110 verified via mitre-mcp · confidence medium.</p>
+  <aside class="notes">Phases 4-5: the decider's output is a prescription an operator can act on, with the forecast band shown next to it. Human gate: `approve <id>` must be retyped at a TTY; if the decider asked, `answer <id>` records the operator's reply; the decision lands in aot.events; execute is dry-run only. Live example from today: proposal d9f0f797 on port 445 — raise_alert_level, justified by a p90 peak of 42,139 on 2026-12-07, 1.56x the trailing 7-day average, with three ATT&CK techniques (T1046, T1190, T1110) re-verified through mitre-mcp, confidence medium. Scored live eval window (Nov 5–19): raising the alert caught an elevated week; asking was right the week after.</aside>
+</section>
+
+<!-- Slide 9: phase 6 learn — MAE chart (inline SVG) + backtest honesty -->
+<section class="slide">
+  <p class="kicker">6 Learn</p>
   <h2>We backtested on data Timestral never saw — and we show the miss</h2>
-  <p>Holdout, 30 unseen days: mean MAE 346,855/day · MAPE 35.4% · band coverage 77%. The November scan wave was under-forecast — reported, not hidden.</p>
-  <aside class="notes">Jury-style holdout: `eval --port 23 --holdout --days 30` — 30 as-of dates 2026-10-30 to 11-28, each forecast sees only data before its date; mean MAE 346,855 reports/day, MAPE 35.4%, p10–p90 coverage 77% vs 80% target. Honest miss: the Nov 9–15 scan wave (peak 3,748,789) was under-forecast, MAPE 46–53% on those dates; quiet weeks are tight (MAPE 8–25%). This mirrors the hidden holdout the jury releases at judging time.</aside>
+  <div class="bmtabs">
+    <div class="bmtab" style="flex:1.25;">
+      <div class="chart">
+        <!-- MAE vs history window, port 23, 7d horizon (inline SVG — Mermaid has no line charts) -->
+        <svg viewBox="0 0 660 300" width="660" height="300" role="img" aria-label="MAE vs history window: error drops steeply then plateaus around 90 days; naive baseline as dashed line">
+          <!-- grid -->
+          <g stroke="#1e293b" stroke-width="1">
+            <line x1="60" y1="40"  x2="640" y2="40"/>
+            <line x1="60" y1="105" x2="640" y2="105"/>
+            <line x1="60" y1="170" x2="640" y2="170"/>
+            <line x1="60" y1="235" x2="640" y2="235"/>
+          </g>
+          <g fill="#64748b" font-size="13" font-family="ui-monospace, Menlo, monospace">
+            <text x="14" y="44">600k</text>
+            <text x="14" y="109">500k</text>
+            <text x="14" y="174">400k</text>
+            <text x="14" y="239">380k</text>
+          </g>
+          <!-- naive baseline: y = 76.923 - 0.000113636*mae -->
+          <line x1="60" y1="111.3" x2="640" y2="111.3" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="8 6"/>
+          <text x="450" y="102" fill="#fbbf24" font-size="14" font-family="ui-monospace, Menlo, monospace">naive repeat-last-day 573,830</text>
+          <!-- Timestral MAE: points 7,14,30,60,90,180,365,1435 days -->
+          <polyline fill="none" stroke="#38bdf8" stroke-width="3"
+            points="80,7.7 150,49.5 240,108.8 350,124.7 400,132.5 480,124.0 530,140.8 620,145.2"/>
+          <g fill="#38bdf8">
+            <circle cx="80"  cy="7.7"  r="4"/><circle cx="150" cy="49.5" r="4"/><circle cx="240" cy="108.8" r="4"/>
+            <circle cx="350" cy="124.7" r="4"/><circle cx="400" cy="132.5" r="5"/><circle cx="480" cy="124.0" r="4"/>
+            <circle cx="530" cy="140.8" r="4"/><circle cx="620" cy="145.2" r="4"/>
+          </g>
+          <!-- plateau annotation at 90d -->
+          <line x1="400" y1="40" x2="400" y2="235" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="408" y="60" fill="#4ade80" font-size="14" font-family="ui-monospace, Menlo, monospace">plateau ~90d</text>
+          <text x="408" y="80" fill="#4ade80" font-size="13" font-family="ui-monospace, Menlo, monospace">default window ★</text>
+          <!-- x labels -->
+          <g fill="#94a3b8" font-size="13" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">
+            <text x="80"  y="258">7d</text><text x="150" y="258">14d</text><text x="240" y="258">30d</text>
+            <text x="350" y="258">60d</text><text x="400" y="258">90d</text><text x="480" y="258">180d</text>
+            <text x="530" y="258">365d</text><text x="620" y="258">full</text>
+            <text x="350" y="282">history window (days)</text>
+          </g>
+        </svg>
+      </div>
+      <p style="font-size:clamp(14px,1.5vw,21px); margin-top:1vh;">MAE by history window, port 23, 7-day horizon: 587,316 (7d) → 405,596 (90d) → 397,003 (full) · naive 573,830</p>
+    </div>
+    <div class="bmtab" style="flex:0.85;">
+      <h3>Holdout — 30 unseen days</h3>
+      <ul style="font-size:clamp(17px,1.8vw,26px);">
+        <li>Mean MAE <span class="accent">346,855</span>/day · MAPE 35.4% · band coverage 77%</li>
+        <li>November scan wave under-forecast — <span class="good">reported, not hidden</span></li>
+        <li>Days 4–7 have no skill; naive beats short-window models</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Phase 6, done honestly before judging: jury-style holdout — `eval --port 23 --holdout --days 30`, 30 as-of dates 2026-10-30 to 11-28, each forecast sees only data before its date; mean MAE 346,855 reports/day, MAPE 35.4%, p10–p90 coverage 77% vs 80% target. The chart shows the history-window sweep: error drops steeply from 7d to ~90d then plateaus, and the naive baseline (573,830) is barely better than a 7-day history. Honest misses we say out loud: the Nov 9–15 scan wave (peak 3,748,789) was under-forecast, MAPE 46–53% on those dates; quiet weeks are tight (MAPE 8–25%). This mirrors the hidden holdout the jury releases at judging time.</aside>
 </section>
 
+<!-- Slide 10: phase 6 learn — benchmark config tables -->
 <section class="slide">
+  <p class="kicker">6 Learn · benchmarked, reproducible</p>
   <h2>We benchmarked the config — and picked where the model has skill</h2>
   <div class="bmtabs">
     <div class="bmtab">
@@ -102,9 +318,14 @@ over SQL    geo/ASN      <span class="a">ask_human</span></pre>
       <table class="bm">
         <tr><th>window</th><th>MAE</th><th>MAPE</th></tr>
         <tr><td>7 days</td><td>587,316</td><td>64.1%</td></tr>
+        <tr><td>14 days</td><td>509,639</td><td>50.9%</td></tr>
         <tr><td>30 days</td><td>456,511</td><td>46.6%</td></tr>
+        <tr><td>60 days</td><td>412,660</td><td>41.7%</td></tr>
         <tr class="win"><td>90 days</td><td>405,596</td><td>39.9%</td></tr>
+        <tr><td>180 days</td><td>413,072</td><td>41.0%</td></tr>
+        <tr><td>365 days</td><td>403,342</td><td>37.8%</td></tr>
         <tr><td>full (1,435d)</td><td>397,003</td><td>36.3%</td></tr>
+        <tr><td>naive repeat-last-day</td><td>573,830</td><td>—</td></tr>
       </table>
     </div>
     <div class="bmtab">
@@ -115,26 +336,104 @@ over SQL    geo/ASN      <span class="a">ask_human</span></pre>
         <tr class="win"><td>3 days</td><td>353,123</td><td>35.9%</td></tr>
         <tr><td>7 days</td><td>397,003</td><td>36.3%</td></tr>
       </table>
+      <p style="font-size:clamp(15px,1.6vw,23px); margin-top:1.5vh;">Error plateaus at ~90 days of history and after day 3 of horizon. Band coverage ~76–80%.</p>
+      <p style="font-size:clamp(15px,1.6vw,23px); margin-top:1.5vh;">Cross-port sanity (90d/3d): 445 SMB 7,155 MAE / 29.9% · 22 SSH 341,052 / 36.1%.</p>
     </div>
   </div>
-  <p style="margin-top:2vh">Default config: <span class="accent">90-day history, 3-day horizon</span> — 7 days of history scores within 2% of a naive baseline; days 4–7 of a 7-day forecast have no skill (MAE plateaus after day 3). Reproducible: <span class="accent">scripts/experiment_*.py</span></p>
-  <aside class="notes">Two experiments, both reproducible from the repo. History window: 30 as-of dates, port 23, 7-day horizon — error drops steeply from 7d to ~90d then flattens; full history beats 90d by &lt;1% MAE but costs 16x the input. Horizon: per-day MAE of the 7-day forecast shows day 1 = 309k, day 3 = 429k, days 4–7 all ~400–430k — the model is estimating level, not predicting, past day 3. So the honest default is 3-day horizon: quote precision only where the model has signal. Band coverage stays ~76% either way.</aside>
+  <p style="margin-top:2vh">Default config: <span class="accent">90-day history, 3-day horizon</span> — precision quoted only where the model has signal. Reproducible: <span class="accent">scripts/experiment_*.py</span></p>
+  <aside class="notes">Two experiments, both reproducible from the repo. History window: 30 as-of dates, port 23, 7-day horizon — error drops steeply from 7d to ~90d then flattens (90d 405,596 vs full 1,435d 397,003 — under 2%); a 7-day history scores 587,316, barely better than the naive repeat-last-day baseline at 573,830. Horizon: per-day MAE plateaus after day 3 — days 4–7 are estimating level, not predicting. So the honest default is 90-day history, 3-day horizon. Band coverage stays ~76–80% either way.</aside>
 </section>
 
+<!-- Slide 11: phase 6 learn — model-size benchmark -->
 <section class="slide">
-  <h2>The decision comes with its range — and a human says yes</h2>
-  <p>Every prescription carries its uncertainty; approve requires a typed confirmation; execute is dry-run only. Nothing touches the real world unsupervised.</p>
-  <aside class="notes">Decision + impact: the decider's output is a prescription an operator can act on, with the forecast band shown next to it. Human gate: `approve &lt;id&gt;` must be retyped at a TTY; if the decider asked, `answer &lt;id&gt;` records the operator's reply; execute is dry-run only. Scored live eval (Nov 5–19): 2/3 justified with Langfuse scores; Nov 5 raise_alert_level caught the elevated week (peak 846k vs 643k); Nov 19 asking was correct (week stayed normal).</aside>
+  <p class="kicker">6 Learn · model-size benchmark</p>
+  <h2>123M or 209M? We measured — and kept the small one</h2>
+  <div class="bmtabs">
+    <div class="bmtab">
+      <h3>Timestral 209M vs 123M (Δ MAE · band coverage)</h3>
+      <table class="bm">
+        <tr><th>window</th><th>Δ MAE</th><th>band 123M→209M</th></tr>
+        <tr><td>7d</td><td>−0.6%</td><td>76% → 80%</td></tr>
+        <tr><td>14d</td><td>+7.2%</td><td>79% → 75%</td></tr>
+        <tr><td>30d</td><td>+4.2%</td><td>74% → 70%</td></tr>
+        <tr class="win"><td>90d</td><td>−0.5%</td><td>76% → 78%</td></tr>
+        <tr><td>full (1,435d)</td><td>−0.1%</td><td>76% → 80%</td></tr>
+      </table>
+      <p style="font-size:clamp(15px,1.6vw,23px); margin-top:1.5vh;">209M is 1.5–2× slower (still sub-second) and WORSE on short windows.</p>
+    </div>
+    <div class="bmtab" style="flex:0.9;">
+      <h3>Verdict</h3>
+      <ul style="font-size:clamp(18px,1.9vw,28px);">
+        <li>Keep <span class="accent">Timestral-123M</span> as default</li>
+        <li>209M: MAE gain ≤0.6% in good configs, worse on short windows</li>
+        <li>Honest plus: bands better calibrated (+4 pts coverage at full history, 80% vs 76%)</li>
+        <li>Opt-in: <span class="accent">TIMESTRAL_MODEL</span> env var</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">The Timestral family ships 5M / 28M / 123M / 209M checkpoints. We benchmarked 123M against 209M with identical as-of dates and scoring (benchmarks/model-size-benchmark.md). Point accuracy is a wash: ≤0.6% MAE gain in the good configs, and 209M is clearly worse on short windows (14d +7.2%). The one real argument for 209M is better-calibrated prediction bands — about 4 points closer to nominal at full history — which matters because the decider escalates on the p90 peak. Cost: 1.5–2x slower per call, still sub-second. Verdict: keep 123M as default; 209M is one env var away via TIMESTRAL_MODEL.</aside>
 </section>
 
+<!-- Slide 12: closing — phase 6 learn (future work) + open source -->
 <section class="slide">
-  <h2>Built today, open-sourced tonight — Apache-2.0</h2>
-  <p>Timestral forecasts · Mistral Large 4 decides · ClickHouse stores it all · Langfuse traces it. Repo: github.com/luongnv89/ahead-of-time</p>
-  <aside class="notes">Sponsor tech in the demo path: Timestral makes every forecast; Mistral Large 4 runs the orchestrator and decider; ClickHouse Cloud holds raw data, intel and forecasts; Langfuse carries every trace. Upfront: everything was built during today's event. Next step for production: add auth and real firewall execution behind the approval gate. Repo is OSS-ready, Apache-2.0. Ask: try it — clone, load, `propose --port 23`.</aside>
+  <p class="kicker">6 Learn · future work + open source</p>
+  <h2>Closing the loop — learning from the operator</h2>
+  <p style="font-size:clamp(19px,2vw,30px);"><span class="accent">Today:</span> the decider's thresholds (e.g. 1.25× escalation) and model settings are fixed; the score step compares prediction vs actual <em>after the fact</em>.</p>
+  <p style="font-size:clamp(19px,2vw,30px);"><span class="accent">Future work — not built yet:</span> tune parameters from (i) the operator's decision — approve/reject + answer text is a human feedback signal — and (ii) the <span class="accent">measured gap</span> between the real event in ClickHouse and our prediction. Over time that feedback tunes escalation thresholds, history window / horizon per port, and which actions the decider prescribes — each event becomes training signal for the next prescription. The raw material already exists: the score step and the aot.events audit log.</p>
+  <p>Timestral forecasts · Mistral Large 4 decides · ClickHouse Cloud stores it all · Langfuse traces it — <span class="accent">Apache-2.0</span>: github.com/luongnv89/ahead-of-time · luongnv.com/ahead-of-time</p>
+  <div class="ph" style="margin-top:1.5vh;">
+    <span><b>VIDEO SLOT:</b> demo video (≤ 2 min) — live run → proposal → human gate → Langfuse trace</span>
+  </div>
+  <aside class="notes">Closing on phase 6 — LEARN. Be explicit this is future work, not built: today the 1.25x escalation threshold and model settings are fixed, and scoring only compares prediction vs actual after the fact. The loop we want: use the operator's approve/reject and answer text as a human feedback signal, plus the measured gap between the real event in ClickHouse and our forecast, to tune thresholds, per-port history/horizon, and prescription policy over time. The score step and aot.events audit log are already the raw material for that gap analysis. Then the ask: everything was built during today's event and is open-sourced under Apache-2.0. Submission includes the demo video slot above. Try it: clone, load, `propose --port 23`. Thank you.</aside>
 </section>
 
 <div class="counter" id="counter"></div>
 <script>
+  /* ---- Mermaid theme: ALL diagram theming lives in this one block. ----
+     Dark theme matched to the deck palette: bg #0f172a, accent #38bdf8,
+     good #4ade80, warn #fbbf24. Swap here if a different palette arrives. */
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'loose',
+    theme: 'base',
+    themeVariables: {
+      background: '#0f172a',
+      primaryColor: '#1e293b',
+      primaryTextColor: '#f8fafc',
+      primaryBorderColor: '#38bdf8',
+      lineColor: '#38bdf8',
+      secondaryColor: '#334155',
+      tertiaryColor: '#1e293b',
+      textColor: '#cbd5e1',
+      clusterBkg: '#1e293b',
+      clusterBorder: '#334155',
+      edgeLabelBackground: '#0f172a',
+      nodeBorder: '#38bdf8',
+      signalColor: '#38bdf8',
+      signalTextColor: '#cbd5e1',
+      actorBkg: '#1e293b',
+      actorBorder: '#38bdf8',
+      actorTextColor: '#f8fafc',
+      noteBkgColor: '#1e293b',
+      noteTextColor: '#cbd5e1',
+      noteBorderColor: '#fbbf24'
+    },
+    flowchart: { htmlLabels: true, useMaxWidth: false },
+    sequence: { useMaxWidth: false, width: 210 },
+    fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
+    fontSize: 14
+  });
+  mermaid.run({ querySelector: '.mermaid' })
+    .then(function () { document.title = 'deck:mermaid-ready'; })
+    .catch(function (e) {
+      document.querySelectorAll('.mermaid').forEach(function (el) {
+        el.style.display = 'none';
+        var fb = el.parentElement.querySelector('.fallback');
+        if (fb) fb.style.display = 'block';
+      });
+      document.title = 'deck:mermaid-failed';
+    });
+
   (function () {
     var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
     var i = Math.max(0, Math.min(slides.length - 1, parseInt(location.hash.slice(1), 10) - 1 || 0));

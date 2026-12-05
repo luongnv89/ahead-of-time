@@ -63,7 +63,8 @@ section .lede{color:var(--gray);max-width:720px;margin-bottom:30px}
 
 /* dataflow */
 .flow{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
-.flow svg{min-width:900px;width:100%;height:auto;display:block}
+.flow .mermaid{display:flex;justify-content:center;margin:0}
+.flow .mermaid svg{min-width:860px;width:100%;height:auto;max-width:1100px}
 .fn rect{fill:var(--black);stroke:var(--line2);rx:6}
 .fn text{fill:var(--white);font:11.5px var(--mono)}
 .fn .t2{fill:var(--gray);font-size:9.5px}
@@ -85,7 +86,8 @@ section .lede{color:var(--gray);max-width:720px;margin-bottom:30px}
 
 /* sequence */
 .seq{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
-.seq svg{min-width:880px;width:100%;height:auto;display:block}
+.seq .mermaid{display:flex;justify-content:center;margin:0}
+.seq .mermaid svg{min-width:840px;width:100%;height:auto;max-width:1000px}
 .seq .actor rect{fill:var(--black);stroke:var(--line2);rx:5}
 .seq .actor text{fill:var(--white);font:600 10.5px var(--mono)}
 .seq .actor .t2{fill:var(--gray);font-weight:400;font-size:9px}
@@ -181,60 +183,38 @@ footer a{color:var(--gray)} footer a:hover{color:var(--white)}
 <section id="flow">
   <div class="wrap">
     <div class="kicker">How it works</div>
-    <h2>From raw telemetry to a signed prescription</h2>
-    <p class="lede">A cron feeder keeps ClickHouse current; on demand (or on schedule) the agent pipeline runs:
-    forecast → context → decide → human gate → dry-run execute. Every hop is observable.</p>
+    <h2>Collect → Forecast → Prescribe → Decide → Execute → Learn</h2>
+    <p class="lede">One pipeline, one story. Fresh scan data lands in ClickHouse and <i>triggers</i> the forecast;
+    Mistral Large 4 turns it into a prescription; a human decides at the gate; the decision executes as a dry run and
+    gets scored. Every hop is observable in Langfuse.</p>
     <div class="flow">
-      <svg viewBox="0 0 980 360" role="img" aria-label="data flow from ISC through ClickHouse, the agent pipeline, and the human gate">
-        <defs>
-          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
-          <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
-        </defs>
-        <!-- feed -->
-        <g class="fn"><rect x="14" y="20" width="180" height="58"/>
-          <text x="30" y="44">ISC DShield API</text><text class="t2" x="30" y="62">porthistory · 21 ports</text></g>
-        <g class="fn"><rect x="14" y="100" width="180" height="58"/>
-          <text x="30" y="124">cron feeder</text><text class="t2" x="30" y="142">daily 06:00 · incremental</text></g>
-        <g class="fn hl"><rect x="250" y="60" width="180" height="72"/>
-          <text x="266" y="86">ClickHouse</text><text class="t2" x="266" y="104">attacks · forecasts</text><text class="t2" x="266" y="118">intel · events</text></g>
-        <g class="fn"><rect x="14" y="180" width="180" height="58"/>
-          <text x="30" y="204">DShield intelfeed</text><text class="t2" x="30" y="222">393k labeled IPs</text></g>
-        <!-- orchestrator -->
-        <g class="fn hl"><rect x="486" y="70" width="170" height="72"/>
-          <text x="502" y="96">Orchestrator</text><text class="t2" x="502" y="114">Mistral Large 4</text><text class="t2" x="502" y="128">plans · routes · logs</text></g>
-        <!-- agents -->
-        <g class="fn"><rect x="486" y="14" width="170" height="48"/>
-          <text x="502" y="34">Forecaster agent</text><text class="t2" x="502" y="50">Timestral-123M → p10/med/p90</text></g>
-        <g class="fn"><rect x="486" y="160" width="170" height="48"/>
-          <text x="502" y="180">Context agent</text><text class="t2" x="502" y="196">ATT&amp;CK via mitre-mcp · intel</text></g>
-        <g class="fn"><rect x="486" y="224" width="170" height="48"/>
-          <text x="502" y="244">Decider agent</text><text class="t2" x="502" y="260">prescription · ask_human</text></g>
-        <!-- outputs -->
-        <g class="fn"><rect x="720" y="60" width="170" height="58"/>
-          <text x="736" y="84" style="fill:#F59E0B">Human gate</text><text class="t2" x="736" y="102">approve · reject · answer</text></g>
-        <g class="fn"><rect x="720" y="140" width="170" height="58"/>
-          <text x="736" y="164" style="fill:#3B82F6">Langfuse</text><text class="t2" x="736" y="182">trace per agent · scores</text></g>
-        <g class="fn"><rect x="720" y="220" width="170" height="58"/>
-          <text x="736" y="244">Execute (dry run)</text><text class="t2" x="736" y="262">nothing real-world unsupervised</text></g>
-        <!-- operator console -->
-        <g class="fn"><rect x="486" y="300" width="170" height="48"/>
-          <text x="502" y="320">Operator console</text><text class="t2" x="502" y="336">charts · chat · approvals</text></g>
-
-        <!-- edges -->
-        <path class="fe" d="M104,78 L104,100" marker-end="url(#ar)"/>
-        <path class="fe" d="M194,120 C225,115 225,100 250,98" marker-end="url(#ar)"/>
-        <path class="fe" d="M104,180 C104,150 200,130 250,118" marker-end="url(#ar)"/>
-        <path class="fe hot" d="M430,96 C455,96 460,100 486,102" marker-end="url(#arg)"/>
-        <path class="fe" d="M570,70 L570,62" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,142 L570,160" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,208 L570,224" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,38 C700,38 700,75 720,82" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,106 C690,106 690,95 720,92" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,184 C690,175 700,170 720,168" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,248 C690,248 700,248 720,248" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,272 C570,290 570,290 570,300" marker-end="url(#ar)"/>
-        <text x="14" y="330" fill="#6B7280" font-size="10" font-family="monospace">feed → store → plan → forecast → context → decide → human → dry-run → observe</text>
-      </svg>
+      <pre class="mermaid" role="img" aria-label="data flow from ISC through ClickHouse Cloud, the agent pipeline, and the human gate">
+flowchart LR
+  ISC["ISC DShield API<br/>porthistory · 21 ports"] --> FEED["cron feeder<br/>daily 06:00 · incremental"]
+  INT["DShield intelfeed<br/>393k labeled IPs"] --> CH
+  FEED --> CH["ClickHouse Cloud<br/>attacks · forecasts<br/>intel · events"]
+  CH --> WATCH["Fresh-data watcher<br/>every 5 min · trigger"]
+  WATCH -->|"② forecast triggered"| ORCH
+  subgraph AG["Agent pipeline — Mistral Large 4"]
+    ORCH["Orchestrator<br/>plans · routes · logs"] --> FC["Forecaster agent<br/>Timestral-123M → p10/med/p90"]
+    ORCH --> CTX["Context agent<br/>ATT&amp;CK via mitre-mcp · intel"]
+    ORCH --> DEC["Decider agent<br/>prescription · ask_human"]
+  end
+  FC -->|"① log forecast"| CH
+  DEC -->|"③ prescription"| GATE["④ Human gate<br/>approve · reject · answer"]
+  GATE -->|"⑤ decision"| EXEC["⑤ Execute — dry run<br/>scored vs. the real event"]
+  EXEC --> LEARN["⑥ Learn — future<br/>operator decision + real event → tune model &amp; thresholds"]
+  LEARN -.->|"feedback loop"| CH
+  ORCH -.->|"trace"| LF["Langfuse<br/>trace per hop · evals"]
+  GATE -.-> LF
+  CONSOLE["Operator console<br/>charts · guided run"] --- CH
+  classDef hl stroke:#22C55E,color:#E5E7EB,fill:#0B0F14
+  classDef warn stroke:#F59E0B,color:#E5E7EB,fill:#0B0F14
+  classDef blue stroke:#3B82F6,color:#E5E7EB,fill:#0B0F14
+  class CH hl
+  class GATE warn
+  class EXEC,LF blue
+</pre>
       <p class="cap">The cron feeder (<code>scripts/feed_clickhouse.py</code>) pulls only the days missing since the last run.
       The console reads the same ClickHouse tables — no cache, no copy. Approvals run through the real CLI under a PTY,
       so the human gate is the same one the jury's holdout run would hit.</p>
@@ -286,37 +266,26 @@ footer a{color:var(--gray)} footer a:hover{color:var(--white)}
     <h2>One proposal, step by step</h2>
     <p class="lede">What happens between "propose 23" and a signed, dry-run prescription.</p>
     <div class="seq">
-      <svg viewBox="0 0 900 470" role="img" aria-label="sequence diagram of one proposal run">
-        <defs>
-          <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
-          <marker id="sw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#F59E0B"/></marker>
-          <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
-        </defs>
-        <!-- actors -->
-        <g class="actor"><rect x="20" y="14" width="130" height="44"/><text x="38" y="33">Operator</text><text class="t2" x="38" y="48">console / chat</text></g>
-        <g class="actor"><rect x="200" y="14" width="130" height="44"/><text x="216" y="33">Orchestrator</text><text class="t2" x="216" y="48">Mistral Large 4</text></g>
-        <g class="actor"><rect x="380" y="14" width="130" height="44"/><text x="396" y="33">ClickHouse</text><text class="t2" x="396" y="48">aot.* tables</text></g>
-        <g class="actor"><rect x="560" y="14" width="130" height="44"/><text x="576" y="33">Timestral</text><text class="t2" x="576" y="48">123M forecaster</text></g>
-        <g class="actor"><rect x="740" y="14" width="140" height="44"/><text x="756" y="33">Human gate</text><text class="t2" x="756" y="48">approve / reject</text></g>
-        <!-- lifelines -->
-        <line class="life" x1="85" y1="58" x2="85" y2="450"/>
-        <line class="life" x1="265" y1="58" x2="265" y2="450"/>
-        <line class="life" x1="445" y1="58" x2="445" y2="450"/>
-        <line class="life" x1="625" y1="58" x2="625" y2="450"/>
-        <line class="life" x1="810" y1="58" x2="810" y2="450"/>
-        <!-- messages -->
-        <path class="msg a" d="M85,90 L265,90" marker-end="url(#sa)"/><text class="mt a" x="95" y="84">1 · propose 23</text>
-        <path class="msg" d="M265,124 L445,124" marker-end="url(#sg)"/><text class="mt" x="275" y="118">2 · SELECT daily series (SQL)</text>
-        <path class="msg" d="M445,158 L265,158" marker-end="url(#sg)"/><text class="mt" x="275" y="152">3 · 1,434 days × port 23</text>
-        <path class="msg a" d="M265,192 L625,192" marker-end="url(#sa)"/><text class="mt a" x="275" y="186">4 · forecast(series, horizon)</text>
-        <path class="msg" d="M625,226 L265,226" marker-end="url(#sg)"/><text class="mt" x="275" y="220">5 · p10 / median / p90 band</text>
-        <path class="msg" d="M265,260 L445,260" marker-end="url(#sg)"/><text class="mt" x="275" y="254">6 · INSERT INTO aot.forecasts</text>
-        <path class="msg" d="M265,294 L625,294" marker-end="url(#sg)" stroke-dasharray="0"/><text class="mt" x="275" y="288">7 · context: ATT&amp;CK + intel labels</text>
-        <path class="msg a" d="M265,328 L810,328" marker-end="url(#sa)"/><text class="mt a" x="275" y="322">8 · prescription + confidence + reason</text>
-        <path class="msg h" d="M810,362 L265,362" marker-end="url(#sw)"/><text class="mt h" x="275" y="356">9 · approve d81bdcc1 as &lt;operator&gt;</text>
-        <path class="msg" d="M265,396 L445,396" marker-end="url(#sg)"/><text class="mt" x="275" y="390">10 · event log + dry-run execute</text>
-        <path class="msg" d="M265,430 L85,430" marker-end="url(#sg)"/><text class="mt" x="95" y="424">11 · result in console + Langfuse trace</text>
-      </svg>
+      <pre class="mermaid" role="img" aria-label="sequence diagram of one proposal run">
+sequenceDiagram
+  autonumber
+  participant OP as Operator<br/>console / chat
+  participant ORCH as Orchestrator<br/>Mistral Large 4
+  participant CH as ClickHouse<br/>aot.* tables
+  participant TS as Timestral<br/>123M forecaster
+  participant HG as Human gate<br/>approve / reject
+  OP->>ORCH: propose 23
+  ORCH->>CH: SELECT daily series (SQL)
+  CH-->>ORCH: 1,434 days × port 23
+  ORCH->>TS: forecast(series, horizon)
+  TS-->>ORCH: p10 / median / p90 band
+  ORCH->>CH: INSERT INTO aot.forecasts
+  ORCH->>ORCH: context: ATT&amp;CK + intel labels
+  ORCH->>HG: prescription + confidence + reason
+  HG->>ORCH: approve d81bdcc1 as &lt;operator&gt;
+  ORCH->>CH: event log + dry-run execute
+  ORCH-->>OP: result in console + Langfuse trace
+</pre>
       <p class="cap" style="color:var(--gray);font-size:12.5px;margin-top:14px">
         Step 6 is the ground rule: the forecast is in ClickHouse <i>before</i> any prescription exists, with its
         creation timestamp and model name. Step 9 is the human gate — typed with the operator's name through the real CLI.
@@ -329,7 +298,7 @@ footer a{color:var(--gray)} footer a:hover{color:var(--white)}
   <div class="wrap">
     <div class="kicker">Results, honestly</div>
     <h2>What we measured — including the misses</h2>
-    <p class="lede">Backtested on 30 days of data the pipeline never saw during development, mirroring the jury's hidden-holdout method.</p>
+    <p class="lede">Backtested on 30 days of data the pipeline never saw during development, mirroring the jury's hidden-holdout method. Tuned defaults since then: 90-day history, 3-day horizon — where forecast error plateaus.</p>
     <div class="honesty">
       <div class="hcard">
         <div class="v g">77%</div>
@@ -365,5 +334,36 @@ footer a{color:var(--gray)} footer a:hover{color:var(--white)}
   </div>
 </footer>
 
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true,
+    // Theme config isolated here — swap the palette (e.g. a future Piel theme) in this one block.
+    theme: 'base',
+    themeVariables: {
+      darkMode: true,
+      background: '#0B0F14',
+      primaryColor: '#0B0F14',
+      primaryBorderColor: '#374151',
+      primaryTextColor: '#E5E7EB',
+      lineColor: '#9CA3AF',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      fontSize: '13px',
+      actorBkg: '#0B0F14',
+      actorBorder: '#374151',
+      actorTextColor: '#E5E7EB',
+      signalColor: '#D1D5DB',
+      signalTextColor: '#D1D5DB',
+      labelBoxBkgColor: '#0B0F14',
+      labelBoxBorderColor: '#374151',
+      labelTextColor: '#E5E7EB',
+      noteBkgColor: '#111827',
+      noteBorderColor: '#374151',
+      noteTextColor: '#9CA3AF'
+    },
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    sequence: { useMaxWidth: true, mirrorActors: false }
+  });
+</script>
 </body>
 </html>

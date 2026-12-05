@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — Model-size benchmark: Timestral 123M vs 209M</title>
+<style>
+  /* Offline by design: no external fonts, scripts or images. Matches deck/deck.html style. */
+  :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; --good: #4ade80; --bad: #f87171; --warn: #fbbf24; }
+  * { box-sizing: border-box; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { width: 100vw; height: 100vh; padding: 4.5vh 5vw; display: flex; flex-direction: column; }
+  h1 { font-size: clamp(28px, 3.4vw, 52px); line-height: 1.08; margin: 0 0 0.8vh; }
+  h1 .accent { color: var(--accent); }
+  .sub { font-size: clamp(14px, 1.5vw, 22px); color: var(--muted); margin: 0 0 2.2vh; }
+  .cols { display: flex; gap: 2.5vw; flex: 1; min-height: 0; }
+  .col { flex: 1.15; display: flex; flex-direction: column; gap: 1.6vh; min-width: 0; }
+  .col.side { flex: 0.85; }
+  h2 { font-size: clamp(16px, 1.7vw, 24px); color: var(--fg); margin: 0; }
+  h2 .tag { color: var(--accent); }
+  table.bm { border-collapse: collapse; width: 100%; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(11px, 1.15vw, 17px); }
+  table.bm th { color: var(--accent); text-align: right; padding: 0.5vh 0.6vw; border-bottom: 1px solid #334155; font-weight: 600; }
+  table.bm th:first-child, table.bm td:first-child { text-align: left; }
+  table.bm td { color: var(--muted); text-align: right; padding: 0.5vh 0.6vw; border-bottom: 1px solid #1e293b; }
+  table.bm tr.hl td { color: var(--fg); background: rgba(56,189,248,.08); font-weight: 600; }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .chart { background: #111c33; border: 1px solid #1e293b; border-radius: 8px; padding: 1.2vh 1vw; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 1.4vw; font-size: clamp(11px, 1.1vw, 16px); color: var(--muted); margin-top: 0.6vh; font-family: ui-monospace, monospace; }
+  .legend i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+  .verdict { background: rgba(74,222,128,.07); border: 1px solid rgba(74,222,128,.35); border-radius: 8px; padding: 1.4vh 1.2vw; }
+  .verdict h2 { color: var(--good); margin-bottom: 0.8vh; }
+  ul.v { margin: 0; padding-left: 1.1em; }
+  ul.v li { font-size: clamp(13px, 1.35vw, 20px); line-height: 1.45; color: var(--muted); margin-bottom: 0.7vh; }
+  ul.v li b { color: var(--fg); }
+  .kpis { display: flex; gap: 1vw; }
+  .kpi { flex: 1; background: #111c33; border: 1px solid #1e293b; border-radius: 8px; padding: 1.2vh 1vw; text-align: center; }
+  .kpi .v { font-size: clamp(20px, 2.4vw, 36px); font-weight: 700; color: var(--accent); font-family: ui-monospace, monospace; }
+  .kpi .k { font-size: clamp(10px, 1vw, 14px); color: var(--muted); margin-top: 0.3vh; }
+  .foot { margin-top: 1.6vh; font-size: clamp(10px, 1vw, 15px); color: #64748b; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="slide">
+  <h1>Bigger model, same plateau: <span class="accent">Timestral 123M vs 209M</span></h1>
+  <p class="sub">Backtest on unseen ISC data — 21 honeypot ports in ClickHouse · port 23 (Telnet) · 24–30 unseen as-of dates · identical series, dates and scoring for both models · 123M reproduces recorded baselines exactly</p>
+
+  <div class="cols">
+    <div class="col">
+      <div>
+        <h2>History window sweep <span class="tag">(7-day horizon, MAE vs actuals)</span></h2>
+        <table class="bm">
+          <tr><th>history</th><th>123M MAE</th><th>209M MAE</th><th>Δ MAE</th><th>band 123M→209M</th></tr>
+          <tr><td>7d</td><td>587,316</td><td>583,509</td><td class="good">−0.6%</td><td>76% → <b class="good">80%</b></td></tr>
+          <tr><td>14d</td><td>509,639</td><td>546,291</td><td class="bad">+7.2%</td><td>79% → 75%</td></tr>
+          <tr><td>30d</td><td>456,511</td><td>475,560</td><td class="bad">+4.2%</td><td>74% → 70%</td></tr>
+          <tr><td>60d</td><td>412,660</td><td>410,516</td><td class="good">−0.5%</td><td>75% → 73%</td></tr>
+          <tr class="hl"><td>90d ★</td><td>405,596</td><td>403,371</td><td class="good">−0.5%</td><td>76% → <b class="good">78%</b></td></tr>
+          <tr><td>180d</td><td>413,072</td><td>412,575</td><td>−0.1%</td><td>74% → 74%</td></tr>
+          <tr><td>365d</td><td>403,342</td><td>403,471</td><td>+0.0%</td><td>76% → 77%</td></tr>
+          <tr class="hl"><td>full (1,435d)</td><td><b>397,003</b></td><td><b>396,646</b></td><td>−0.1%</td><td>76% → <b class="good">80%</b></td></tr>
+          <tr><td>naive baseline</td><td colspan="4" style="text-align:right">repeat last day: 573,830</td></tr>
+        </table>
+      </div>
+      <div class="chart">
+        <svg viewBox="0 0 640 210" role="img" aria-label="MAE by history window, 123M vs 209M">
+          <!-- y: 380k..600k mapped to 180..10 px; x: 8 windows -->
+          <g font-family="ui-monospace,monospace" font-size="11" fill="#64748b">
+            <text x="4" y="14">600k</text><text x="4" y="76">500k</text><text x="4" y="138">400k</text>
+            <line x1="46" y1="10" x2="630" y2="10" stroke="#1e293b"/><line x1="46" y1="72" x2="630" y2="72" stroke="#1e293b"/><line x1="46" y1="134" x2="630" y2="134" stroke="#1e293b"/>
+          </g>
+          <!-- 123M line (#38bdf8) -->
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5"
+            points="70,18 148,55 226,84 304,109 382,114 460,110 538,114 616,116"/>
+          <!-- 209M line (#fbbf24, dashed) -->
+          <polyline fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="6 4"
+            points="70,20 148,2 226,12 304,110 382,115 460,111 538,114 616,116"/>
+          <g font-family="ui-monospace,monospace" font-size="11" fill="#94a3b8" text-anchor="middle">
+            <text x="70" y="200">7d</text><text x="148" y="200">14d</text><text x="226" y="200">30d</text>
+            <text x="304" y="200">60d</text><text x="382" y="200">90d</text><text x="460" y="200">180d</text>
+            <text x="538" y="200">365d</text><text x="616" y="200">full</text>
+          </g>
+          <text x="390" y="106" font-family="ui-monospace,monospace" font-size="11" fill="#4ade80">error plateau ~90d — both models</text>
+        </svg>
+        <div class="legend">
+          <span><i style="background:#38bdf8"></i>123M (default)</span>
+          <span><i style="background:#fbbf24"></i>209M</span>
+          <span style="color:#64748b">MAE, lower = better · naive = 573,830</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col side">
+      <div class="kpis">
+        <div class="kpi"><div class="v">≤0.6%</div><div class="k">best MAE gain for 209M<br>(worst: +7.2% at 14d)</div></div>
+        <div class="kpi"><div class="v">+4 pts</div><div class="k">p10–p90 band coverage<br>closer to 80% nominal</div></div>
+        <div class="kpi"><div class="v">1.5–2×</div><div class="k">slower per call<br>(still sub-second)</div></div>
+      </div>
+      <div>
+        <h2>Horizon sweep <span class="tag">(full history)</span></h2>
+        <table class="bm">
+          <tr><th>horizon</th><th>123M MAE</th><th>209M MAE</th><th>band 123M→209M</th></tr>
+          <tr><td>1d</td><td>281,668</td><td>281,009</td><td>80% → <b class="good">83%</b></td></tr>
+          <tr class="hl"><td>3d ★</td><td>353,123</td><td>354,732</td><td>76% → <b class="good">80%</b></td></tr>
+          <tr><td>7d</td><td>397,003</td><td>396,646</td><td>76% → <b class="good">80%</b></td></tr>
+        </table>
+      </div>
+      <div>
+        <h2>Cross-port check <span class="tag">(90d / 3d)</span></h2>
+        <table class="bm">
+          <tr><th>port</th><th>123M MAE</th><th>209M MAE</th><th>Δ MAE</th></tr>
+          <tr><td>445 (SMB)</td><td>7,681</td><td>7,653</td><td>−0.4%</td></tr>
+          <tr><td>22 (SSH)</td><td>323,869</td><td>313,299</td><td class="good">−3.3%*</td></tr>
+        </table>
+        <p class="sub" style="margin:0.5vh 0 0;font-size:clamp(10px,1vw,14px)">* likely noise at this sample size</p>
+      </div>
+      <div class="verdict">
+        <h2>Verdict: keep 123M as default</h2>
+        <ul class="v">
+          <li><b>Point accuracy is a wash</b> — ≤0.6% MAE in good configs, worse on short windows; the 90d/3d plateau does not move.</li>
+          <li><b>One real win:</b> better-calibrated p10–p90 bands (80% vs 76% at full history) — matters for the decider's p90-escalation rule.</li>
+          <li><b>Opt-in path exists:</b> <b>TIMESTRAL_MODEL=mistralai/Timestral-209M</b> — no code change needed.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">scripts/experiment_model_size.py · benchmarks/model-size-benchmark.md · raw: benchmarks/model-size-results.json, cross-port-results.json · all forecasts logged in aot.forecasts with model + timestamp</p>
+</div>
+</body>
+</html>

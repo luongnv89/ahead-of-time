@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ahead of Time — dataflow diagrams (Mermaid, dark)</title>
+<!--
+  Renders the video diagrams for screen recording (shots 05 & 12 dataflow,
+  shots 06–11 proposal lifecycle). Reuse on landing page / deck for consistency.
+
+  Diagram source lives in video/storyboard.md ("Diagram sources" section) — keep the
+  two in sync. Theme config is isolated in the single mermaid.initialize() block at
+  the bottom of this file; if the real "piel" library link is ever supplied, swap
+  only that block (theme) — the diagram markup stays.
+-->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  /* Project palette: bg #0f172a · accent #38bdf8 · good #4ade80 · warn #fbbf24 · bad #f87171 */
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --ink:#e2e8f0; --muted:#94a3b8;
+    --accent:#38bdf8; --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  }
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;}
+  main{max-width:1600px;margin:0 auto;padding:28px 36px 60px;}
+  h1{font-size:22px;font-weight:650;margin:0 0 4px;}
+  p.sub{color:var(--muted);font-size:13px;margin:0 0 28px;}
+  section{background:var(--panel);border:1px solid #334155;border-radius:10px;
+    padding:20px 24px 26px;margin:0 0 34px;}
+  section h2{font-size:16px;font-weight:600;margin:0 0 14px;}
+  section h2 .tag{font-size:11px;font-weight:600;color:#0f172a;
+    background:var(--accent);border-radius:4px;padding:2px 7px;margin-left:8px;
+    vertical-align:2px;letter-spacing:.4px;}
+  .mermaid{display:flex;justify-content:center;}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ahead of Time — pipeline diagrams</h1>
+  <p class="sub">Mermaid 11 · dark theme · 6-phase spine: ① Collect → ② Forecast (triggered) → ③ Prescribe → ④ Human decision → ⑤ Execute &amp; score → ⑥ Learn (future)</p>
+
+  <!-- ================= Diagram 1: dataflow (video shots 05 & 12) ================= -->
+  <section>
+    <h2>Dataflow — ISC → ClickHouse Cloud → watcher → Timestral → Mistral agents → human gate → Langfuse-traced<span class="tag">SHOT 05 / 12</span></h2>
+    <pre class="mermaid">
+flowchart LR
+    subgraph P1["① Collect"]
+        ISC["SANS ISC feeds<br/>DShield daily counts<br/>21 ports"]
+        FEED["feed_clickhouse.py<br/>cron 06:00 daily"]
+        CH[("ClickHouse Cloud<br/>aot.attacks — 30,134 rows<br/>21 ports · 2023-01-01 → 2026-12-05<br/>aot.intel — 586k DShield rows")]
+        ISC --> FEED --> CH
+    end
+
+    subgraph P2["② Forecast (triggered)"]
+        WATCH["auto_forecast.py watcher<br/>cron */5 · data-triggered · idempotent<br/>20/20 fresh ports in 75s"]
+        TS["Timestral forecast<br/>logged: aot.forecasts<br/>when · model · horizon · band"]
+        CH -- "fresh data?" --> WATCH --> TS
+    end
+
+    subgraph P3["③ Prescribe"]
+        ORCH["Mistral Large 4 agents<br/>Forecaster · Context · Decider<br/>ATT&CK re-verified via mitre-mcp"]
+        PROP["proposal pending<br/>e.g. d9f0f797 · port 445<br/>raise_alert_level · 1.56× avg"]
+        TS --> ORCH --> PROP
+    end
+
+    subgraph P4["④ Human decision"]
+        GATE{{"Human gate<br/>approve / reject / answer<br/>TTY confirmation"}}
+        AUDIT[("aot.events<br/>append-only audit")]
+        PROP --> GATE --> AUDIT
+    end
+
+    subgraph P5["⑤ Execute &amp; score"]
+        EXEC["execute — dry run only"]
+        SCORE["score — Langfuse<br/>action_justified · band_coverage"]
+        GATE -- approved --> EXEC --> SCORE
+    end
+
+    subgraph P6["⑥ Learn (future)"]
+        LOOP["feedback loop — FUTURE WORK<br/>operator decision × measured gap<br/>(real event vs forecast)<br/>→ tune model &amp; thresholds"]
+        SCORE -.-> LOOP
+    end
+
+    LOOP -. "next prescription" .-> TS
+
+    LANG["Langfuse — trace of every agent step + 2 evals"]
+    ORCH -. traced .-> LANG
+    GATE -. traced .-> LANG
+    SCORE -. scored .-> LANG
+
+    classDef data fill:#0c4a6e,stroke:#38bdf8,color:#e2e8f0;
+    classDef model fill:#312e81,stroke:#818cf8,color:#e2e8f0;
+    classDef human fill:#78350f,stroke:#fbbf24,color:#e2e8f0;
+    classDef ok fill:#14532d,stroke:#4ade80,color:#e2e8f0;
+    classDef future fill:#1e293b,stroke:#94a3b8,stroke-dasharray:5 4,color:#e2e8f0;
+    class CH data;
+    class TS,ORCH model;
+    class GATE human;
+    class EXEC,SCORE ok;
+    class LOOP future;
+    style P1 fill:#111c33,stroke:#334155
+    style P2 fill:#111c33,stroke:#334155
+    style P3 fill:#111c33,stroke:#334155
+    style P4 fill:#111c33,stroke:#334155
+    style P5 fill:#111c33,stroke:#334155
+    style P6 fill:#111c33,stroke:#94a3b8,stroke-dasharray:6 4
+    </pre>
+  </section>
+
+  <!-- ================= Diagram 2: proposal lifecycle (sequence) ================= -->
+  <section>
+    <h2>Proposal lifecycle — guided dashboard run (video shots 06–11)<span class="tag">SEQUENCE</span></h2>
+    <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor OP as Operator
+    participant DB as Dashboard (127.0.0.1:8765)
+    participant CLI as aot_agent_full.py
+    participant CH as ClickHouse Cloud
+    participant TML as Timestral
+    participant LF as Langfuse
+
+    OP->>DB: port 445 · ▶ Run forecast
+    DB->>CLI: propose --port 445
+    CLI->>CH: read history (21 series)
+    CLI->>LF: trace start (Mistral Large 4)
+    CLI->>TML: forecast · p10–p90 band
+    CLI->>CH: log forecast → aot.forecasts
+    CLI->>CLI: context (ATT&CK via mitre-mcp) + decide
+    CLI-->>DB: proposal d9f0f797 pending (gate)
+    DB-->>LF: view Langfuse trace link
+    DB-->>OP: forecast overlaid on history chart
+    OP->>DB: operator name · Approve
+    DB->>CLI: approve d9f0f797 --by name (TTY gate)
+    CLI->>CH: record decision → aot.events
+    DB->>CLI: execute d9f0f797 (dry run)
+    CLI->>LF: trace updated · score (action_justified)
+    LF-->>OP: decision trace link
+    </pre>
+  </section>
+</main>
+
+<script>
+  /* ==== THEME CONFIG — isolated on purpose (single place to swap, e.g. for piel) ==== */
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "dark",
+    themeVariables: {
+      /* project palette */
+      background: "#0f172a",
+      primaryColor: "#1e293b",
+      primaryBorderColor: "#38bdf8",
+      primaryTextColor: "#e2e8f0",
+      lineColor: "#94a3b8",
+      fontFamily: "-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif",
+      fontSize: "15px"
+    },
+    flowchart: { curve: "basis", useMaxWidth: true },
+    sequence: { useMaxWidth: true, actorFontSize: 14, messageFontSize: 13 }
+  });
+</script>
+</body>
+</html>

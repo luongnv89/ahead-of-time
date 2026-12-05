@@ -1,70 +1,128 @@
-# Recording checklist — Ahead of Time demo video (300 s cap)
+# Recording checklist — Ahead of Time demo video (300 s cap · target 4:30)
 
-One clip per segment → `video/clips/01.mov` … `10.mov` (macOS Cmd+Shift+5, 1920×1080, 30 fps).
-Voice-over recorded AFTER all clips exist (`video/audio/NN.wav`, cues in `demo.srt`).
+One clip per segment → `video/clips/01.mov` … `13.mov` (macOS Cmd+Shift+5, 1920×1080, 30 fps).
+Voice-over AFTER all clips exist (`video/audio/NN.wav`, cues in `demo.srt`).
+Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human decision · 5 Execute · 6 Learn`.
 
-## Pre-flight (5 min, do once)
-- [ ] Do-not-disturb ON, hide Dock, close unrelated tabs/windows
+## Pre-flight (10 min, do once)
+- [ ] Do-not-disturb ON, hide Dock, close unrelated tabs/windows (keep ONLY: dashboard, Langfuse, ClickHouse console)
 - [ ] Terminal font ≥ 20 pt, clean prompt, `cd ~/buildspace/luongnv89/ahead-of-time`
-- [ ] NO `.env` content, API keys, or Langfuse secrets visible anywhere on screen
-- [ ] Dashboard running: http://localhost:8017 (landing page at /landing for segment 02)
-- [ ] mitre-mcp up: `mitre-mcp --http --port 8000` in another terminal (needed for segment 03)
-- [ ] Browser: Langfuse project tab + deck.html tab ready but NOT focused
+- [ ] Dashboard server running: `cd ~/buildspace/luongnv89/ahead-of-time && .venv/bin/python dashboard/server.py --port 8765` → verify http://127.0.0.1:8765/ loads
+- [ ] mitre-mcp up: `mitre-mcp --http --port 8000` in another terminal (needed if a fresh propose runs through the dashboard)
+- [ ] ClickHouse Cloud console open in a browser tab, SQL playground ready, logged in (no credentials visible on screen)
+- [ ] Langfuse project open: https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj — on the traces list, NOT settings
+- [ ] Proposals exist: d9f0f797 (port 445, pending) and c0cd4ad4 (port 21, ask_human) — verify on http://127.0.0.1:8765/ Proposals tab
+- [ ] NO `.env` content, API keys, Langfuse/ClickHouse secret keys, connection strings, personal email visible anywhere
 
-## Segment 01 — 00:00–00:10 — Hook (record FIRST)
-- [ ] Show decider output of proposal `d81bdcc1` (the ask_human block)
-- [ ] Scroll slowly to the question
-- [ ] Numbers visible: p90 670,108 vs 514,846 avg
-- VO: "This system forecasts the next internet attack wave — then tells a human operator exactly what to do."
+## Recommended record order
+1 → 2 → 3 → 4 (easy/static-ish) → 5, 9, 12 (slides/diagrams) → THEN live run: 6 → 7 → 8 → 10 → 11 → 13.
+(The live approve in 10 must precede the audit query in 11; the Langfuse trace in 07 must be of the run in 06.)
 
-## Segment 02 — 00:10–00:25 — Problem
-- [ ] Open http://localhost:8017/landing (or the dashboard overview), let the scan-wave chart sit ~8 s
-- [ ] Hover the interactive chart once (shows tooltips — good visual)
-- VO: "Operators watch botnet scanning rise — but the public data lags. Nobody asks: what comes next week, and what should I do?"
+---
 
-## Segment 03 — 00:25–00:55 — Demo: the question
-- [ ] Clean prompt, type: `python aot_agent_full.py propose --port 23 --as-of 2026-09-08`
-- [ ] Hit Enter, let first output lines appear (orchestrator plan)
-- VO: "We replay September 8th on port 23 — the week before a scan wave. One command starts the agent run."
+## Segment 01 — 00:00–00:08 — Hook
+- [ ] Open http://127.0.0.1:8765/ → Overview
+- [ ] Let the "Attack volume — all 21 services, last 120 days" chart sit ~6 s
+- [ ] Hover the chart once (tooltip with exact values = good visual)
+- [ ] Phase chips overlay added in edit (all grey)
 
-## Segment 04 — 00:55–01:30 — Langfuse trace of THIS run
-- [ ] Open the trace id printed by segment 03's run in Langfuse
-- [ ] Show orchestrator span → 3 child spans (forecaster, context, decider)
-- [ ] Hover latency + token usage on each span
-- [ ] Do NOT show: project settings, org name, other projects
-- VO: "One Langfuse trace per run. The orchestrator plans three steps; each agent owns one step and logs its cost."
+## Segment 02 — 00:08–00:20 — Problem
+- [ ] Slow pan down to "Forecast vs reality — logged predictions (aot.forecasts)" panel
+- [ ] Hold ~8 s
 
-## Segment 05 — 01:30–02:15 — SQL + forecast
-- [ ] Show the ClickHouse intensity SQL output (per-source, 21 series)
-- [ ] Then the Timestral forecast block with p10–p90 band + horizon
-- [ ] No ClickHouse credentials or local usernames visible
-- VO: "ClickHouse does the heavy lifting — intensity ratios across 21 ports. Timestral forecasts over that SQL."
+## Segment 03 — 00:20–00:42 — Phase 1 COLLECT: ClickHouse Cloud
+- [ ] ClickHouse Cloud console → SQL playground, run in order:
+  1. `SELECT count(), min(date), max(date) FROM aot.attacks;`
+     → expect 30,134 rows · 2023-01-01 → 2026-12-05
+  2. `SELECT count() FROM aot.intel;`
+     → expect ~586,000
+  3. `SELECT count(DISTINCT port) FROM aot.attacks;` → expect 21 (optional if time-tight)
+- [ ] Brief cut to terminal: `crontab -l` (shows the 06:00 feed_clickhouse.py line; blur any path with a username if needed)
+- [ ] Do NOT show: console credentials, connection strings, other databases
 
-## Segment 06 — 02:15–03:05 — The decision with its range
-- [ ] Scroll to: threshold math (670,108 vs 514,846 = 1.3× vs 1.25×)
-- [ ] The ask_human question + 3 verified techniques (T1110/T1595/T1046) + geo/ASN (BG/RU/US)
-- VO: "The forecast hits 1.3 times the weekly average — just over our threshold. But the latest actual is normal… so the decider stopped and asked a specific question."
+## Segment 04 — 00:42–00:55 — Phase 2 FORECAST: the watcher
+- [ ] Terminal: `cat logs/auto_forecast.log` (shows `no fresh data — nothing to do` lines — that IS the no-op proof)
+- [ ] Optional console query: `SELECT count() FROM aot.forecasts;` (ledger size; 96+ at time of writing)
+- [ ] Overlay (edit): `verified: 20/20 fresh ports in 75 s · second run: no-op`
 
-## Segment 07 — 03:05–03:45 — The backtest
-- [ ] Run or show: `python aot_agent_full.py eval --port 23 --holdout --days 30`
-- [ ] Scroll to: MAE 346,855/day · MAPE 35.4% · coverage 77%
-- [ ] Then the Nov 9–15 miss lines (peak 3,748,789, under-forecast)
-- VO: "Jury-style holdout: thirty unseen days… The November scan wave was under-forecast — reported, not hidden."
+## Segment 05 — 00:55–01:12 — Architecture diagram
+- [ ] Full-screen `video/diagrams.html` → Diagram 1 (Mermaid flowchart, the 6-phase dataflow; render-verified)
+- [ ] Hold ~15 s, pan slowly left→right
+- [ ] Every node labeled with sponsor tech: ClickHouse Cloud, Timestral, Mistral Large 4, Langfuse
+- [ ] Hide bookmarks bar / browser chrome (full-screen the browser window, e.g. Cmd+Ctrl+F)
 
-## Segment 08 — 03:45–04:20 — Human approval gate
-- [ ] Type `approve d81bdcc1` → show the typed-confirmation prompt (do NOT complete it on camera)
-- [ ] Then `execute d81bdcc1` → dry-run output
-- VO: "Every prescription needs a typed human confirmation. Execution is dry-run only."
+## Segment 06 — 01:12–01:55 — Phase 2/3: guided forecast run (CORE)
+- [ ] Dashboard → Overview → "Guided run — forecast → proposal → decision" panel
+- [ ] Port selector: type `445`
+- [ ] Click **▶ Run forecast**
+- [ ] Let the steps light up: read → plan → forecast (Timestral) → log → context → decide → gate (~66–75 s real time)
+- [ ] Let the dataflow strip light node by node: ISC feeds → ClickHouse → Timestral → Context → Decider → Human gate
+- [ ] Wait for "✓ Forecast pipeline complete" + proposal link + "view Langfuse trace ↗" link
+- [ ] Time-lapse ×2 in edit is fine; do NOT fake or re-shoot with a cached run
+- [ ] NOTE: this run creates a NEW proposal — record the id shown; shots 07/08 use this run's trace.
+      If time is tight you may reuse existing d9f0f797 for shot 08's card, but shot 07's trace must match shot 06's run.
 
-## Segment 09 — 04:20–04:45 — Architecture slide
-- [ ] Open `deck/deck.html#4` full screen, let it sit, pan to sponsor labels
-- [ ] Hide bookmarks bar / browser chrome
-- VO: "One orchestrator plans; three agents own the steps. Timestral forecasts, Mistral Large 4 decides…"
+## Segment 07 — 01:55–02:22 — Langfuse trace + forecast overlay
+- [ ] Click "view Langfuse trace ↗" (from segment 06's result)
+- [ ] Show orchestrator span → child spans (forecaster / context / decider)
+- [ ] Hover latency + token usage on 2–3 spans
+- [ ] Back to dashboard → scroll up to the history chart
+- [ ] Show the forecast overlay: orange dashed expected line + shaded p10–p90 band
+- [ ] Hover the band once (values tooltip)
+- [ ] Do NOT show: Langfuse project settings, org name, other projects, any secret in URLs
 
-## Segment 10 — 04:45–04:55 — Close
-- [ ] Open `deck/deck.html#8`, hold on repo link (github.com/luongnv89/ahead-of-time, Apache-2.0)
-- VO: "Built today at the Ahead of Time hackathon in Paris. Open-sourced under Apache-2.0. Thank you."
+## Segment 08 — 02:22–02:50 — Phase 3 PRESCRIBE: live proposal
+- [ ] Dashboard → **Proposals** tab → select **d9f0f797** (port 445, pending, raise_alert_level)
+- [ ] Slow scroll: action badge → reason (p90 42,139 on 2026-12-07 = 1.56× avg 27,047, threshold 1.25×) → techniques T1046 / T1190 / T1110 → confidence medium
+- [ ] Brief cut (2–3 s) to **c0cd4ad4** (port 21) → show the ask_human question box ("stop and ask")
+- [ ] Overlay cards added in edit (exact text in storyboard row 08)
+
+## Segment 09 — 02:50–03:15 — Phase 6 LEARN: backtest cards
+- [ ] Full-screen the 3-card data slide (numbers final in storyboard row 09 — copy verbatim)
+- [ ] Cards appear one by one (edit or slide build)
+- [ ] Do not paraphrase numbers on the card — they are graded for accuracy
+
+## Segment 10 — 03:15–03:40 — Phase 4 HUMAN DECISION: approve at the gate
+- [ ] Dashboard → Proposals → d9f0f797 (or the new proposal from segment 06 if you prefer)
+- [ ] Type your **operator name** in the operator-name field
+- [ ] Click **Approve**
+- [ ] Watch decision steps light up: gate → record (CLI TTY gate) → execute (dry run) → trace
+- [ ] Show the CLI confirmation echoed in the run output (server types `approve <id>` + confirmation into the CLI PTY — the human gate is preserved)
+- [ ] This approval is real and fine — execution is dry-run only
+
+## Segment 11 — 03:40–03:58 — Phase 5 EXECUTE: dry run + audit
+- [ ] ClickHouse console → SQL playground:
+  `SELECT id, ts, event FROM aot.events ORDER BY ts DESC LIMIT 10;`
+  → the approval/execution events from segment 10 must be at the top (run AFTER segment 10)
+- [ ] Optional second query: `SELECT * FROM aot.forecasts ORDER BY created_at DESC LIMIT 5;` (logged forecast ledger)
+- [ ] Brief cut to the decision's Langfuse trace (link shown in segment 10's result if present)
+- [ ] Overlay: `execute = dry run only · score = Langfuse (action_justified, band_coverage)`
+
+## Segment 12 — 03:58–04:18 — Phase 6 LEARN: future work loop
+- [ ] Full-screen `video/diagrams.html` → Diagram 1, focus on the ⑥ Learn subgraph + dashed loop arrow (badge `FUTURE WORK — not built` added in edit)
+- [ ] Optional 2nd beat: Diagram 2 (proposal-lifecycle sequence diagram) on the same page, scroll to it
+- [ ] Hold ~18 s
+
+## Segment 13 — 04:18–04:30 — Close
+- [ ] Full-screen https://luongnv.com/ahead-of-time/ (landing page — carries sponsor labels)
+- [ ] Hold ~8 s → end card: `luongnv.com/ahead-of-time · github.com/luongnv89/ahead-of-time · Apache-2.0` + `Timestral · Mistral Large 4 · ClickHouse Cloud · Langfuse`
+
+---
+
+## ClickHouse console query cheat-sheet (segment 03 / 04 / 11)
+```sql
+-- 03: the collected data
+SELECT count(), min(date), max(date) FROM aot.attacks;      -- 30,134 · 2023-01-01 → 2026-12-05
+SELECT count() FROM aot.intel;                              -- ~586,000
+-- 04: the forecast ledger
+SELECT count() FROM aot.forecasts;
+-- 11: the decision audit
+SELECT id, ts, event FROM aot.events ORDER BY ts DESC LIMIT 10;
+SELECT * FROM aot.forecasts ORDER BY created_at DESC LIMIT 5;
+```
 
 ## Post-recording
-- [ ] Send me the clips → I assemble with captions (`demo.srt`, 21 cues) and check total ≤ 300 s
-- [ ] Also record the 20–30 s backup clip (proposal screen → Langfuse trace) → `deck/assets/backup.mp4` (unblocks deck --final check)
+- [ ] Assemble clips with captions (`demo.srt` — regenerate cues for the 13-shot script; old 10-cue file is stale) and check total ≤ 300 s
+- [ ] Verify required-stack visibility: Timestral (S4/S6/S7), Mistral Large 4 (S6/S8), ClickHouse Cloud (S3/S11), Langfuse (S7/S10/S11/S13)
+- [ ] Verify honest misses visible: shot 09 cards (no skill past day 3 · naive beats short windows · band coverage below nominal)
+- [ ] Final frame-exact check: no secrets in any frame (scrub 03, 04, 06, 10, 11 especially — terminal + console shots)

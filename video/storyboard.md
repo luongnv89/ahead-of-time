@@ -1,25 +1,149 @@
 # Ahead of Time — Demo video storyboard (shot list)
 
-Cap: 300 s. Screen recording at 1920×1080, 30 fps. One clip per segment: `video/clips/01.*` … `video/clips/10.*`.
-Recorder: macOS Cmd+Shift+5 (OS recorder — the app is a CLI + browser trace, no Playwright needed). Voice: own voice (team.md default).
-Before recording: do-not-disturb on, hide dock, close unrelated tabs/browser windows, terminal font ≥ 20 pt, no API keys or `.env` visible.
+Cap 300 s · target runtime 4:30 (S1–S13 sum to 270 s). 1920×1080, 30 fps.
+One clip per segment → `video/clips/01.mov` … `13.mov` (macOS Cmd+Shift+5).
+Voice: own voice, one file per segment `video/audio/NN.wav`, recorded AFTER all clips.
 
-| # | Time | Screen | Action (what to do on camera) | Data shown | Must NOT appear |
-|---|---|---|---|---|---|
-| 01 | 00:00–00:10 | Terminal — decider output of proposal d81bdcc1 | Show the ask_human decision block; scroll slowly to the question | p90 670,108 vs 514,846 avg; the stop-and-ask question | API keys, `.env`, Langfuse secret keys, personal email |
-| 02 | 00:10–00:25 | Dashboard (dashboard/index.html) or static shot of the data | Open the dashboard, let the scan-wave chart sit on screen ~8 s | 21 port series; DShield daily counts | Unrelated browser tabs, notifications, personal mail |
-| 03 | 00:25–00:55 | Terminal, clean prompt in `ahead-of-time/` | Type the propose command, hit Enter, let the first output lines appear | `python aot_agent_full.py propose --port 23 --as-of 2026-09-08` | Command history with secrets; MISTRAL_API_KEY in shell prompt |
-| 04 | 00:55–01:30 | Browser — Langfuse trace of THIS run | Open the trace; show orchestrator span → 3 child spans; hover latency + token usage | Trace id, per-span latency, ~2–6k input / 1.6–3.4k output tokens | Langfuse project settings, org name, other projects, any secret in URLs |
-| 05 | 01:30–02:15 | Terminal (SQL) then forecast output | Show the ClickHouse intensity SQL output; then the Timestral forecast block with band | SQL over 21 series; p10–p90 band, horizon | Other ClickHouse credentials; local paths with usernames |
-| 06 | 02:15–03:05 | Terminal — the decision block | Scroll to the prescription: threshold math, then the ask_human question + 3 techniques + geo/ASN context | 670,108 vs 514,846 (1.3× vs 1.25×); T1110/T1595/T1046; BG/RU/US ASNs | Anything not in the proposal output |
-| 07 | 03:05–03:45 | Terminal — holdout eval output | Run/show `eval --port 23 --holdout --days 30`; scroll to MAE/MAPE/coverage lines, then the Nov 9–15 miss lines | MAE 346,855/day; MAPE 35.4%; coverage 77%; peak 3,748,789 miss | Other ports' eval results (confusing), stale numbers |
-| 08 | 03:45–04:20 | Terminal — approval gate | Type `approve d81bdcc1` to show the typed-confirmation prompt; then `execute d81bdcc1` dry-run output | approval prompt; dry-run marker | Actually approving a live action; any real credential |
-| 09 | 04:20–04:45 | Slide 4 of the deck (architecture, full screen) | Open deck.html#4; let it sit; optionally pan to the sponsor labels | Orchestrator/Forecaster/Context/Decider; Mistral Large 4, Timestral, ClickHouse, Langfuse on screen | Browser UI chrome, bookmarks bar |
-| 10 | 04:45–04:55 | Slide 8 of the deck (repo + close) | Open deck.html#8; hold on the repo link | github.com/luongnv89/ahead-of-time; Apache-2.0 | Draft/private repo links |
+**Phase names (canonical spine, identical across landing/deck/video):**
+`1 Collect · 2 Forecast · 3 Prescribe · 4 Human decision · 5 Execute · 6 Learn`
+Every shot shows the six phase chips; the active phase lights up.
+
+Before recording: do-not-disturb ON, hide Dock, close unrelated tabs, terminal font ≥ 20 pt,
+no `.env` / API keys / Langfuse or ClickHouse secret keys / personal email anywhere on screen.
+
+| # | Time | Phase | Screen | Action (on camera) | Source | Data overlay (final text) | Placeholder / notes |
+|---|------|-------|--------|--------------------|--------|---------------------------|---------------------|
+| 01 | 00:00–00:08 | — | Dashboard Overview — "Attack volume — all 21 services" chart | Open dashboard, chart sits 6 s, hover once for tooltip | dashboard run (http://127.0.0.1:8765/) | title card: `Ahead of Time — forecast → prescription → human gate` + 6 phase chips (grey) | record live; no placeholder |
+| 02 | 00:08–00:20 | — | Same dashboard, pan to "Forecast vs reality" panel | slow pan, 8–10 s | dashboard run | callout: `Public data tells you yesterday. You need tomorrow — and a decision.` | record live |
+| 03 | 00:20–00:42 | 1 COLLECT | ClickHouse Cloud console + brief `crontab -l` | run 3 queries in order (see checklist) | clickhouse cloud console + terminal | card: `aot.attacks — 30,134 rows · 21 ports · 2023-01-01 → 2026-12-05` / `aot.intel — 586,000 DShield rows` / `feed_clickhouse.py — cron 06:00 daily (ISC API)` | record live; if console slow, pre-warm queries |
+| 04 | 00:42–00:55 | 2 FORECAST | Terminal: `cat logs/auto_forecast.log` (+ optional `SELECT count() FROM aot.forecasts;`) | show no-op watcher lines | terminal / clickhouse console | `auto_forecast.py — cron */5 · data-triggered · idempotent` / `verified: 20/20 fresh ports in 75 s · second run: no-op` / `aot.forecasts — logged: when · model · horizon · band` | record live |
+| 05 | 00:55–01:12 | all | Architecture diagram — `video/diagrams.html` (Mermaid, Diagram 1), full screen | hold 15 s, pan across nodes | video/diagrams.html (Mermaid + dark theme) | node labels: ISC feeds → ClickHouse Cloud → trigger watcher → Timestral → Mistral Large 4 agents → Human gate → dry-run → score; Langfuse tracing bar; phase chips ①–⑥ are the subgraph titles | ✅ rendered in `video/diagrams.html` (verified 2026-12-05); record the page full-screen |
+| 06 | 01:12–01:55 | 2 FORECAST → 3 PRESCRIBE | Dashboard — "Guided run" panel, port 445 | type port `445`, click ▶ Run forecast, let steps light up; time-lapse ×2 tag if needed (~66–75 s run) | dashboard run | live steps: read → plan → forecast (Timestral) → log (aot.forecasts) → context (ATT&CK+intel) → decide → gate; dataflow strip ISC feeds → ClickHouse → Timestral → Context → Decider → Human gate; caption `port 445 · propose ≈ 66 s · Mistral Large 4` | record live; this is the CORE sequence — do it last, after proposal d9f0f797 exists |
+| 07 | 01:55–02:22 | 2 FORECAST | (a) Langfuse trace of THIS run; (b) dashboard history chart w/ forecast overlay | click "view Langfuse trace ↗", show orchestrator + child spans, hover latency/tokens; back to dashboard, show orange dashed forecast + p10–p90 band, hover values | langfuse + dashboard run | `Langfuse — trace per agent step · 2 evals scored` / `forecast overlay: p10–p90 band, hover for values` | record live; trace must be of the run recorded in shot 06 |
+| 08 | 02:22–02:50 | 3 PRESCRIBE | Dashboard → Proposals → d9f0f797 (port 445); brief cut to c0cd4ad4 (port 21, ask_human) | select d9f0f797, slow scroll: action, reason, techniques; then the ask_human question box on c0cd4ad4 | dashboard run | card: `d9f0f797 · port 445 (SMB) · raise_alert_level · confidence: medium` / `p90 peak 42,139 on 2026-12-07 = 1.56× last-7-day avg 27,047 — threshold 1.25×` / `T1046 · T1190 · T1110 — re-verified via mitre-mcp` / `stop-and-ask: first-class ask_human (live: c0cd4ad4, port 21)` | record live; proposals must still exist (pending) |
+| 09 | 02:50–03:15 | 6 LEARN | Static data-card slide (3 cards, one by one) | hold; cards appear sequentially in edit | static slide | History sweep (port 23, 7d horizon MAE): `7d 587,316 · 30d 456,511 · 90d 405,596 · full 397,003 · naive 573,830` (plateaus ~90d) · Horizon: `1d 281,668/30.5% · 3d 353,123/35.9% · 7d 397,003/36.3%` (no skill past day 3) · Model size: `123M vs 209M: ≤0.6% MAE gain, worse short windows, bands 80% vs 76% — keep 123M (TIMESTRAL_MODEL)` · footer: `defaults 90d/3d · 445 MAE 7,155/29.9% · 22 MAE 341,052/36.1% · band coverage below nominal — reported, not hidden` | PLACEHOLDER: cards slide not yet produced — numbers final as written |
+| 10 | 03:15–03:40 | 4 HUMAN DECISION | Dashboard → Proposals → d9f0f797 → Approve | type operator name, click Approve, watch decision steps light up; show CLI confirmation in output | dashboard run | `decision steps: gate → record (CLI TTY gate) → execute (dry run) → Langfuse trace` + `aot.events — append-only audit` | record live; approving d9f0f797 for real is fine (dry-run execute follows) |
+| 11 | 03:40–03:58 | 5 EXECUTE | ClickHouse console: `SELECT id, ts, event FROM aot.events ORDER BY ts DESC LIMIT 10;` + decision Langfuse trace | show audit rows; cut to trace | clickhouse console + langfuse | `execute = dry run only · score = Langfuse (action_justified, band_coverage)` | record live; run AFTER shot 10 so events exist |
+| 12 | 03:58–04:18 | 6 LEARN | Future-work diagram — `video/diagrams.html` (Diagram 1 already contains the dashed feedback loop ⑥ Learn + `FUTURE WORK` node); optionally Diagram 2 (sequence) as a second beat | hold 18 s, point at the loop arrow | video/diagrams.html (Mermaid + dark theme) | big badge added in edit: `FUTURE WORK — not built` + `score + aot.events → gap(real event, forecast) × operator decision → tune Timestral params + escalation threshold` | ✅ loop arrow is built into Diagram 1 (⑥ Learn subgraph, dashed) |
+| 13 | 04:18–04:30 | — | Landing page https://luongnv.com/ahead-of-time/ full screen → end card | hold, then end card | browser (site) | `luongnv.com/ahead-of-time · github.com/luongnv89/ahead-of-time · Apache-2.0` + `Timestral · Mistral Large 4 · ClickHouse Cloud · Langfuse` | record live; end card PLACEHOLDER if not reusing deck title slide |
+
+## Diagram sources — Mermaid (render in `video/diagrams.html`)
+
+All diagrams are **Mermaid** rendered by `video/diagrams.html` (standalone page, dark theme
+with the project palette: bg `#0f172a`, accent `#38bdf8`, good `#4ade80`, warn `#fbbf24`,
+bad `#f87171`; Mermaid 11 via https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js).
+The page was render-verified 2026-12-05 (headless Chrome: both diagrams produce clean SVGs).
+Screen-record the page full-screen for shots 05 and 12; reuse it on landing/deck for
+consistency. The theme config is isolated in ONE `mermaid.initialize()` block at the bottom
+of diagrams.html — if the real "piel" library link is ever supplied, swap only that block.
+Keep this section and the `<pre class="mermaid">` blocks in diagrams.html in sync.
+
+### Diagram 1 — 6-phase dataflow (shots 05 & 12) — `flowchart LR`
+
+```mermaid
+flowchart LR
+    subgraph P1["① Collect"]
+        ISC["SANS ISC feeds<br/>DShield daily counts<br/>21 ports"]
+        FEED["feed_clickhouse.py<br/>cron 06:00 daily"]
+        CH[("ClickHouse Cloud<br/>aot.attacks — 30,134 rows<br/>21 ports · 2023-01-01 → 2026-12-05<br/>aot.intel — 586k DShield rows")]
+        ISC --> FEED --> CH
+    end
+
+    subgraph P2["② Forecast (triggered)"]
+        WATCH["auto_forecast.py watcher<br/>cron */5 · data-triggered · idempotent<br/>20/20 fresh ports in 75s"]
+        TS["Timestral forecast<br/>logged: aot.forecasts<br/>when · model · horizon · band"]
+        CH -- "fresh data?" --> WATCH --> TS
+    end
+
+    subgraph P3["③ Prescribe"]
+        ORCH["Mistral Large 4 agents<br/>Forecaster · Context · Decider<br/>ATT&CK re-verified via mitre-mcp"]
+        PROP["proposal pending<br/>e.g. d9f0f797 · port 445<br/>raise_alert_level · 1.56× avg"]
+        TS --> ORCH --> PROP
+    end
+
+    subgraph P4["④ Human decision"]
+        GATE{{"Human gate<br/>approve / reject / answer<br/>TTY confirmation"}}
+        AUDIT[("aot.events<br/>append-only audit")]
+        PROP --> GATE --> AUDIT
+    end
+
+    subgraph P5["⑤ Execute &amp; score"]
+        EXEC["execute — dry run only"]
+        SCORE["score — Langfuse<br/>action_justified · band_coverage"]
+        GATE -- approved --> EXEC --> SCORE
+    end
+
+    subgraph P6["⑥ Learn (future)"]
+        LOOP["feedback loop — FUTURE WORK<br/>operator decision × measured gap<br/>(real event vs forecast)<br/>→ tune model &amp; thresholds"]
+        SCORE -.-> LOOP
+    end
+
+    LOOP -. "next prescription" .-> TS
+
+    LANG["Langfuse — trace of every agent step + 2 evals"]
+    ORCH -. traced .-> LANG
+    GATE -. traced .-> LANG
+    SCORE -. scored .-> LANG
+```
+
+### Diagram 2 — proposal lifecycle (shots 06–11 companion) — `sequenceDiagram`
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor OP as Operator
+    participant DB as Dashboard (127.0.0.1:8765)
+    participant CLI as aot_agent_full.py
+    participant CH as ClickHouse Cloud
+    participant TML as Timestral
+    participant LF as Langfuse
+
+    OP->>DB: port 445 · ▶ Run forecast
+    DB->>CLI: propose --port 445
+    CLI->>CH: read history (21 series)
+    CLI->>LF: trace start (Mistral Large 4)
+    CLI->>TML: forecast · p10–p90 band
+    CLI->>CH: log forecast → aot.forecasts
+    CLI->>CLI: context (ATT&CK via mitre-mcp) + decide
+    CLI-->>DB: proposal d9f0f797 pending (gate)
+    DB-->>LF: view Langfuse trace link
+    DB-->>OP: forecast overlaid on history chart
+    OP->>DB: operator name · Approve
+    DB->>CLI: approve d9f0f797 --by name (TTY gate)
+    CLI->>CH: record decision → aot.events
+    DB->>CLI: execute d9f0f797 (dry run)
+    CLI->>LF: trace updated · score (action_justified)
+    LF-->>OP: decision trace link
+```
+
+### Theme init (isolated in diagrams.html — the only place to swap)
+
+```js
+mermaid.initialize({
+  startOnLoad: true,
+  theme: "dark",
+  themeVariables: {
+    /* project palette */
+    background: "#0f172a",
+    primaryColor: "#1e293b",
+    primaryBorderColor: "#38bdf8",
+    primaryTextColor: "#e2e8f0",
+    lineColor: "#94a3b8",
+    fontFamily: "-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif",
+    fontSize: "15px"
+  },
+  flowchart: { curve: "basis", useMaxWidth: true },
+  sequence: { useMaxWidth: true, actorFontSize: 14, messageFontSize: 13 }
+});
+```
 
 ## Recording notes
-- Segment 01 doubles as the hook: record the decider block FIRST, then the rest; the same block reappears in 06.
-- Segment 04: the Langfuse trace must be of the run recorded in segments 03–06 (one coherent run, not a different proposal).
-- Segment 08: showing the approval *prompt* is enough; do not complete an approval on camera for a proposal you don't want acted on (execute is dry-run anyway).
-- If a segment's command output scrolls too fast, re-run with `--offline` plumbing where allowed, or scroll the finished output in a pager (`less -R`).
-- Voice-over: own voice, one file per segment `video/audio/NN.wav`, recorded after all clips exist.
+
+- Record order: 01–05 (static/easy) → 09 (slide) → 12 (slide) → then the live run 06 → 07 →
+  08 → 10 → 11 (the decision must happen after the forecast run so d9f0f797 and its trace are
+  fresh; shot 11 must follow shot 10 so the audit rows exist).
+- Shot 06 is ~66–75 s of real time; time-lapse to ≤35 s in edit with a `×2` tag. Do NOT
+  fake the step lights — they must be the real run.
+- Shot 07: the Langfuse trace must be of the run from shot 06 (one coherent run).
+- Must NOT appear: `.env`, API keys, Langfuse/ClickHouse secret keys, project settings/org
+  name, unrelated tabs, notifications, personal email, local paths with usernames.
