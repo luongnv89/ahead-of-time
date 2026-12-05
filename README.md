@@ -4,6 +4,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+- **Langfuse project (all traces + evals):** https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj
+- **Landing page:** https://luongnv.com/ahead-of-time/
+- **Operator dashboard:** `dashboard/server.py` (guided runs with live step progress + dataflow)
+
 Built for the **Ahead of Time** hackathon (Mistral × ClickHouse, Paris, Dec 5 2026). A small
 **agent team** forecasts internet scan/botnet activity with **Timestral** (zero-shot), assembles
 **context** (MITRE ATT&CK via mitre-mcp, geo/ASN of top source IPs, SQL intensity signals), and a
