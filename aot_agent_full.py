@@ -736,13 +736,39 @@ async def run_once(lf, port, as_of, offline, kind, llm=None):
             "verified": verified, "trace_id": trace_id, "plan": plan, "tokens": dict(_TOKENS)}
 
 
+def cmd_forecast(a):
+    """Forecast-only path: Timestral + ClickHouse, no LLM, no mitre-mcp.
+    --all loops every port that has fresh data (max(date) >= yesterday)."""
+    as_of = a.as_of or str(date.today())
+    ports = sorted(PORTS) if a.all else [a.port]
+    ok, fail = 0, 0
+    for p in ports:
+        try:
+            res = forecast(p, as_of)
+            ok += 1
+            print(f"port {p}: forecast logged (p90 peak ratio {res['p90_peak_vs_last_7_average']}x)")
+        except SystemExit as e:
+            fail += 1
+            print(f"port {p}: skipped ({e})")
+        except Exception as e:
+            fail += 1
+            print(f"port {p}: FAILED ({e})")
+    print(f"forecast: {ok} ok, {fail} skipped/failed (as_of {as_of})")
+    if fail and not ok:
+        sys.exit(1)
+
+
 def cmd_propose(a):
+    ports = sorted(PORTS) if getattr(a, "all", False) else [a.port]
     lf = tracer()
     llm = None if a.offline else llm_choice(a.llm)
-    out = asyncio.run(run_once(lf, a.port, a.as_of or str(date.today()), a.offline, "live", llm))
+    outs = []
+    for p in ports:
+        out = asyncio.run(run_once(lf, p, a.as_of or str(date.today()), a.offline, "live", llm))
+        outs.append(out)
     if lf:
         lf.flush()
-    print(json.dumps(out, indent=2))
+    print(json.dumps(outs if len(outs) > 1 else outs[0], indent=2))
 
 
 # ---------------- human gate ----------------
@@ -930,9 +956,14 @@ if __name__ == "__main__":
     i.add_argument("--no-geo", action="store_true", help="skip the slow per-IP geo/ASN lookups")
     p = sub.add_parser("propose")
     p.add_argument("--port", type=int, default=23, choices=sorted(PORTS))
+    p.add_argument("--all", action="store_true", help="forecast/propose for ALL 21 ports, one by one")
     p.add_argument("--as-of", help="replay a past date, YYYY-MM-DD (default: today)")
     p.add_argument("--offline", action="store_true")
     p.add_argument("--llm", choices=["mistral", "anthropic"], help="default: LLM_PROVIDER, else whichever API key is set")
+    f = sub.add_parser("forecast")
+    f.add_argument("--port", type=int, default=23, choices=sorted(PORTS))
+    f.add_argument("--all", action="store_true", help="forecast ALL ports that have fresh data")
+    f.add_argument("--as-of", help="replay a past date, YYYY-MM-DD (default: today)")
     for d in ("approve", "reject"):
         x = sub.add_parser(d); x.add_argument("id"); x.add_argument("--by", required=True)
     x = sub.add_parser("answer"); x.add_argument("id"); x.add_argument("--by", required=True); x.add_argument("--text", required=True)
@@ -952,6 +983,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.cmd == "eval" and not a.holdout and not (a.date_from and a.date_to):
         ap.error("eval needs --from and --to (or --holdout)")
-    {"load": cmd_load, "intel": cmd_intel, "propose": cmd_propose, "execute": cmd_execute, "score": cmd_score,
+    {"load": cmd_load, "intel": cmd_intel, "propose": cmd_propose, "forecast": cmd_forecast,
+     "execute": cmd_execute, "score": cmd_score,
      "eval": cmd_eval, "log": cmd_log, "approve": lambda a: cmd_decide(a, "approved"),
      "reject": lambda a: cmd_decide(a, "rejected"), "answer": cmd_answer}[a.cmd](a)

@@ -257,6 +257,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--full", action="store_true", help="re-fetch from 2023-01-01 (default: incremental)")
     ap.add_argument("--no-intel", action="store_true", help="skip the DShield intelfeed")
+    ap.add_argument("--no-trigger", action="store_true",
+                    help="skip the post-load auto-forecast trigger (default: run it)")
+    ap.add_argument("--propose", action="store_true",
+                    help="trigger proposals (human queue) instead of forecast-only")
     ap.add_argument("--dry-run", action="store_true", help="fetch nothing, write nothing")
     args = ap.parse_args()
     if args.dry_run:
@@ -278,6 +282,23 @@ def main() -> None:
     rows = client.query_rows(f"SELECT count() AS rows, count(DISTINCT port) AS ports, max(date) AS last FROM {db}.attacks")
     r = rows[0]
     log(f"summary: {r['rows']} rows · {r['ports']} ports · latest {r['last']}")
+
+    # Design A trigger: data just changed -> forecast the fresh ports right away.
+    if not args.no_trigger and n_att > 0:
+        log("triggering auto-forecast for fresh ports...")
+        import subprocess  # noqa: PLC0415
+
+        cmd = [sys.executable, str(HERE / "scripts" / "auto_forecast.py"), "once"]
+        if args.propose:
+            cmd.append("--propose")
+        try:
+            tr = subprocess.run(cmd, cwd=str(HERE), capture_output=True, text=True, timeout=1800)
+            for line in (tr.stdout or "").strip().splitlines():
+                log(f"  trigger| {line}")
+            if tr.returncode != 0:
+                log(f"  trigger exited {tr.returncode}: {(tr.stderr or '').strip()[-300:]}")
+        except Exception as e:
+            log(f"  trigger FAILED ({e}); data is loaded, forecasts can be run manually")
 
 
 if __name__ == "__main__":
