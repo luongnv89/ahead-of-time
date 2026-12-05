@@ -1,0 +1,97 @@
+1
+00:00:00,000 --> 00:00:05,000
+This system forecasts the next internet
+attack wave — then tells a human operator
+
+2
+00:00:05,000 --> 00:00:10,000
+exactly what to do.
+
+3
+00:00:10,000 --> 00:00:17,500
+Operators watch botnet scanning rise — but
+the public data lags. Nobody asks: what
+
+4
+00:00:17,500 --> 00:00:25,000
+comes next week, and what should I do?
+
+5
+00:00:25,000 --> 00:00:40,000
+We replay September 8th on port 23 — the
+week before a scan wave. One command
+
+6
+00:00:40,000 --> 00:00:55,000
+starts the agent run.
+
+7
+00:00:55,000 --> 00:01:12,500
+One Langfuse trace per run. The
+orchestrator plans three steps; each agent
+
+8
+00:01:12,500 --> 00:01:30,000
+owns one step and logs its cost.
+
+9
+00:01:30,000 --> 00:01:52,500
+ClickHouse does the heavy lifting —
+intensity ratios across 21 ports.
+
+10
+00:01:52,500 --> 00:02:15,000
+Timestral forecasts over that SQL.
+
+11
+00:02:15,000 --> 00:02:31,667
+The forecast hits 1.3 times the weekly
+average — just over our threshold. But the
+
+12
+00:02:31,667 --> 00:02:48,333
+latest actual is normal, and per-source
+intensity is mixed. So the decider stopped
+
+13
+00:02:48,333 --> 00:03:05,000
+and asked a specific question.
+
+14
+00:03:05,000 --> 00:03:25,000
+Jury-style holdout: thirty unseen days.
+Mean error 347 thousand reports per day,
+
+15
+00:03:25,000 --> 00:03:45,000
+MAPE 35 percent. The November scan wave
+was under-forecast — reported, not hidden.
+
+16
+00:03:45,000 --> 00:04:02,500
+Every prescription needs a typed human
+confirmation. Execution is dry-run only —
+
+17
+00:04:02,500 --> 00:04:20,000
+nothing touches the real world
+unsupervised.
+
+18
+00:04:20,000 --> 00:04:32,500
+One orchestrator plans; three agents own
+the steps. Timestral forecasts, Mistral
+
+19
+00:04:32,500 --> 00:04:45,000
+Large 4 decides, ClickHouse stores it all,
+Langfuse traces every run.
+
+20
+00:04:45,000 --> 00:04:50,000
+Built today at the Ahead of Time hackathon
+in Paris. Open-sourced under Apache-2.0.
+
+21
+00:04:50,000 --> 00:04:55,000
+Thank you.

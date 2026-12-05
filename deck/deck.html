@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — Ahead of Time: A Hackathon by Mistral and ClickHouse</title>
+<style>
+  /* Offline by design: no external fonts, scripts or images. Images go in deck/assets/ and are linked relatively. */
+  :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; }
+  * { box-sizing: border-box; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { display: none; width: 100vw; height: 100vh; padding: 6vh 7vw; flex-direction: column; justify-content: center; }
+  .slide.active { display: flex; }
+  h1 { font-size: clamp(40px, 6vw, 84px); line-height: 1.05; margin: 0 0 3vh; }
+  h2 { font-size: clamp(32px, 4.2vw, 60px); line-height: 1.1; margin: 0 0 3vh; }
+  p, li { font-size: clamp(24px, 2.4vw, 36px); line-height: 1.35; color: var(--muted); }
+  ul { margin: 0; padding-left: 1.2em; }
+  .accent { color: var(--accent); }
+  img, video { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; }
+  .shots { display: flex; gap: 2vw; align-items: center; }
+  .shots img, .shots video { max-width: 48%; max-height: 50vh; }
+  .notes { display: none; }
+  .counter { position: fixed; right: 2vw; bottom: 2vh; font-size: 18px; color: var(--muted); }
+  /* Architecture diagram: simple inline box layout (offline, no images) */
+  .arch { font-size: clamp(14px, 1.5vw, 22px); line-height: 1.3; color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; margin: 0; }
+  .arch b { color: var(--fg); }
+  .arch .a { color: var(--accent); }
+  @media print {
+    @page { size: 13.333in 7.5in; margin: 0; }
+    .slide { display: flex !important; width: 13.333in; height: 7.5in; overflow: hidden; page-break-after: always; break-after: page; }
+    .counter { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1>Ahead of Time</h1>
+  <p class="accent">Forecast the next internet attack wave — then prescribe the operator action, with a human in the loop.</p>
+  <p>Luong &amp; teammates · Paris, Dec 5 2026</p>
+  <aside class="notes">Team: Luong (build, pitch) + teammates (demo UI, approval gate). One-line pitch: an agent team forecasts botnet scanning with Timestral, then a decider writes the prescription — or stops and asks a human. All of it built today at the event; we are upfront about that.</aside>
+</section>
+
+<section class="slide">
+  <h2>Operators see the wave only after it breaks</h2>
+  <p>Botnet scanning sweeps hit the whole internet. Today the data shows the wave <span class="accent">after</span> the scan.</p>
+  <aside class="notes">One person, one pain: a network operator watching DShield/ISC numbers sees scanning activity rise — but the public data lags. Nobody asks the system: what is coming next week, and what should I do about it? The demo uses 21 port series (SANS ISC porthistory, 2023-01-01 to 2026-12-04, ~1,434 days each).</aside>
+</section>
+
+<section class="slide">
+  <h2>The decider stopped and asked instead of guessing</h2>
+  <!-- Demo cue: live demo of proposal d81bdcc1 (port 23, as-of 2026-09-08). -->
+  <!-- BEFORE THE PITCH: record a 20-30 s clip of the run (proposal screen → Langfuse trace),
+       save as assets/backup.mp4, or cut the .shots div and let the live demo carry the slide. -->
+  <div class="shots">
+    <video src="assets/backup.mp4" autoplay muted loop playsinline></video>
+  </div>
+  <aside class="notes">DEMO CUE — live: replay 2026-09-08, run `propose --port 23 --as-of 2026-09-08`. Forecast p90 hits 1.3x the 7-day average (670,108 vs 514,846) — just over the 1.25x escalation threshold — but the latest actual is normal and per-source intensity is mixed, so the decider STOPPED AND ASKED a specific question (with 3 verified ATT&CK techniques and BG/RU/US source context) instead of guessing. ask_human is a first-class action. BEFORE THE PITCH: record a 20-30 s backup clip of the run (proposal screen → Langfuse trace) and save to deck/assets/backup.mp4 — or cut the .shots div and let the live demo carry the slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>One orchestrator, three agents, a human gate</h2>
+  <pre class="arch"><b>ORCHESTRATOR</b> <span class="a">Mistral Large 4</span> — plans the run
+   |        |             |
+<b>FORECASTER</b> <b>CONTEXT</b>    <b>DECIDER</b>
+Timestral   ATT&amp;CK +     prescription or
+over SQL    geo/ASN      <span class="a">ask_human</span></pre>
+  <aside class="notes">Clear roles. Orchestrator plans (Mistral Large 4). Forecaster uses Timestral over ClickHouse SQL. Context assembles evidence — MITRE ATT&CK via mitre-mcp, DShield intel, geo/ASN. Decider writes the prescription or stops and asks. A deterministic guardrail re-verifies every ATT&CK technique ID through mitre-mcp — invalid IDs make the proposal invalid.</aside>
+</section>
+
+<section class="slide">
+  <h2>Everything lands in ClickHouse — and every run in Langfuse</h2>
+  <p>21 series · 393,014 notable IPs · every forecast logged with when + model + band. Per run: ~2–6k input / 1.6–3.4k output tokens, all traced.</p>
+  <aside class="notes">ClickHouse at scale: SQL does the heavy lifting (per-source 7d/30d intensity ratios across 21 series), 30k data rows plus aot.intel (393,014 DShield notable IPs), aot.forecasts stores every forecast — when made, which model, horizon, band (ground rule 1). Observability: one Langfuse trace per agent run with latency, tokens and cost (~2–6k input + 1.6–3.4k output tokens measured across runs, logged in every payload). Two scored Langfuse evals: action_justified and band_coverage. Numbers measured today; the scored eval window is Nov 5–19.</aside>
+</section>
+
+<section class="slide">
+  <h2>We backtested on data Timestral never saw — and we show the miss</h2>
+  <p>Holdout, 30 unseen days: mean MAE 346,855/day · MAPE 35.4% · band coverage 77%. The November scan wave was under-forecast — reported, not hidden.</p>
+  <aside class="notes">Jury-style holdout: `eval --port 23 --holdout --days 30` — 30 as-of dates 2026-10-30 to 11-28, each forecast sees only data before its date; mean MAE 346,855 reports/day, MAPE 35.4%, p10–p90 coverage 77% vs 80% target. Honest miss: the Nov 9–15 scan wave (peak 3,748,789) was under-forecast, MAPE 46–53% on those dates; quiet weeks are tight (MAPE 8–25%). This mirrors the hidden holdout the jury releases at judging time.</aside>
+</section>
+
+<section class="slide">
+  <h2>The decision comes with its range — and a human says yes</h2>
+  <p>Every prescription carries its uncertainty; approve requires a typed confirmation; execute is dry-run only. Nothing touches the real world unsupervised.</p>
+  <aside class="notes">Decision + impact: the decider's output is a prescription an operator can act on, with the forecast band shown next to it. Human gate: `approve &lt;id&gt;` must be retyped at a TTY; if the decider asked, `answer &lt;id&gt;` records the operator's reply; execute is dry-run only. Scored live eval (Nov 5–19): 2/3 justified with Langfuse scores; Nov 5 raise_alert_level caught the elevated week (peak 846k vs 643k); Nov 19 asking was correct (week stayed normal).</aside>
+</section>
+
+<section class="slide">
+  <h2>Built today, open-sourced tonight — Apache-2.0</h2>
+  <p>Timestral forecasts · Mistral Large 4 decides · ClickHouse stores it all · Langfuse traces it. Repo: github.com/luongnv89/ahead-of-time</p>
+  <aside class="notes">Sponsor tech in the demo path: Timestral makes every forecast; Mistral Large 4 runs the orchestrator and decider; ClickHouse holds raw data, intel and forecasts; Langfuse carries every trace. Upfront: everything was built during today's event. Next step for production: move from embedded ClickHouse (chdb) to ClickHouse Cloud. Repo is OSS-ready, Apache-2.0. Ask: try it — clone, load, `propose --port 23`.</aside>
+</section>
+
+<div class="counter" id="counter"></div>
+<script>
+  (function () {
+    var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var i = Math.max(0, Math.min(slides.length - 1, parseInt(location.hash.slice(1), 10) - 1 || 0));
+    function show(n) {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach(function (s, k) { s.classList.toggle('active', k === i); });
+      document.getElementById('counter').textContent = (i + 1) + ' / ' + slides.length;
+      history.replaceState(null, '', '#' + (i + 1));
+    }
+    document.addEventListener('keydown', function (e) {
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].indexOf(e.key) >= 0) { show(i + 1); e.preventDefault(); }
+      if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { show(i - 1); e.preventDefault(); }
+      if (e.key === 'Home') show(0);
+      if (e.key === 'End') show(slides.length - 1);
+    });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('a, video, button, input, select, textarea')) return;
+      show(e.clientX > innerWidth / 3 ? i + 1 : i - 1);
+    });
+    show(i);
+  })();
+</script>
+</body>
+</html>
