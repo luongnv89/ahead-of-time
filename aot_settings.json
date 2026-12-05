@@ -1,0 +1,8 @@
+{
+  "history_days": 7,
+  "horizon_days": 7,
+  "schedule": "live",
+  "port": 23,
+  "langfuse_url": "https://cloud.langfuse.com/project/7ee8d709-9ee2-4309-b4df-03f3f1597812",
+  "clickhouse_url": "https://clickhouse.cloud/"
+}

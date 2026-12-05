@@ -39,11 +39,66 @@ REPO = HERE.parent
 CHDB = REPO / "aot.chdb"
 AGENT = REPO / "aot_agent_full.py"
 ASSETS = REPO / "assets"
+SETTINGS_FILE = REPO / "aot_settings.json"
 PY = sys.executable
 PAGE = (HERE / "index.html").read_bytes()
 
 ID_RE = re.compile(r"^[0-9a-f]{6,12}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+
+# ------------------------------------------------------------- settings layer
+DEFAULT_SETTINGS = {
+    "history_days": 7,          # how much history the forecaster sees
+    "horizon_days": 7,          # prediction_length (AOT_HORIZON)
+    "schedule": "live",         # live | every5 | every10 | manual
+    "port": 23,                 # default port for 'run forecast now'
+    "langfuse_url": "https://cloud.langfuse.com/project/7ee8d709-9ee2-4309-b4df-03f3f1597812",
+    "clickhouse_url": "https://clickhouse.cloud/",
+}
+ALLOWED = {
+    "history_days": {7, 14, 30, 60, 90},
+    "horizon_days": {1, 7, 14, 30},
+    "schedule": {"live", "every5", "every10", "manual"},
+}
+
+
+def load_settings() -> dict:
+    s = dict(DEFAULT_SETTINGS)
+    try:
+        s.update(json.loads(SETTINGS_FILE.read_text()))
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def save_settings(new: dict) -> dict:
+    s = load_settings()
+    for k in ("history_days", "horizon_days", "schedule", "port"):
+        if k not in new:
+            continue
+        v = new[k]
+        if k in ALLOWED:
+            if v not in ALLOWED[k]:
+                raise ValueError(f"invalid {k}: {v!r}")
+        else:
+            v = int(v)
+            if not 1 <= v <= 65535:
+                raise ValueError(f"invalid {k}: {v!r}")
+        s[k] = v
+    for k in ("langfuse_url", "clickhouse_url"):
+        if k in new and str(new[k]).startswith(("http://", "https://")):
+            s[k] = str(new[k])
+    SETTINGS_FILE.write_text(json.dumps(s, indent=2) + "\n")
+    return s
+
+
+def settings_env(s: dict) -> dict:
+    """Environment for aot_agent_full.py subprocesses (reads AOT_HORIZON /
+    AOT_HISTORY_DAYS)."""
+    env = dict(os.environ)
+    env["AOT_HORIZON"] = str(int(s.get("horizon_days", 7)))
+    env["AOT_HISTORY_DAYS"] = str(int(s.get("history_days", 7)))
+    return env
 
 
 # ---------------------------------------------------------------- data layer
@@ -212,16 +267,18 @@ def fcscatter() -> list[dict]:
 # ------------------------------------------------------------ action runner
 def run_cli(args: list[str], timeout: int = 90, feed: str | None = None) -> dict:
     """Run the agent CLI. feed=text writes into a PTY (for the typed
-    approve/reject confirmation, which requires a TTY)."""
+    approve/reject confirmation, which requires a TTY). Settings from
+    aot_settings.json are passed as AOT_HORIZON / AOT_HISTORY_DAYS env vars."""
     cmd = [PY, str(AGENT), *args]
+    env = settings_env(load_settings())
     try:
         if feed is None:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(REPO))
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(REPO), env=env)
             return {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
         # PTY path: spawn under pty, write confirmation when prompted.
         master, slave = pty.openpty()
         proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave,
-                                cwd=str(REPO), text=True)
+                                cwd=str(REPO), text=True, env=env)
         os.close(slave)
         out = b""
         fed = False
@@ -346,6 +403,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 self._send(200, PAGE, "text/html; charset=utf-8")
+            elif path == "/landing":
+                self._send(200, (HERE / "landing.html").read_bytes(), "text/html; charset=utf-8")
             elif path.startswith("/assets/"):
                 self._send_asset(path)
             elif path == "/api/proposals":
@@ -369,6 +428,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(ports30())
             elif path == "/api/fcscatter":
                 self._json(fcscatter())
+            elif path == "/api/settings":
+                self._json(load_settings())
             else:
                 self._json({"error": "not found"}, 404)
         except Exception as e:  # noqa: BLE001
@@ -376,12 +437,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path != "/api/chat":
+        if path not in ("/api/chat", "/api/settings", "/api/forecast/run"):
             self._json({"error": "not found"}, 404)
             return
         try:
             n = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(n) or b"{}")
+        except (ValueError, TypeError):
+            self._json({"error": "bad json"}, 400)
+            return
+        if path == "/api/settings":
+            try:
+                self._json(save_settings(body if isinstance(body, dict) else {}))
+            except ValueError as e:
+                self._json({"error": str(e)}, 400)
+            return
+        if path == "/api/forecast/run":
+            try:
+                port = int(body.get("port") or load_settings().get("port", 23))
+            except (ValueError, TypeError):
+                self._json({"error": "bad port"}, 400)
+                return
+            out = run_cli(["propose", "--port", str(port)], timeout=180)
+            self._json({"port": port, **out})
+            return
+        try:
             text = str(body.get("text", ""))[:2000]
             if not text.strip():
                 self._json({"reply": "empty message"})

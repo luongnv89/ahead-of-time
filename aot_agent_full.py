@@ -92,7 +92,9 @@ PORTS = {21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 
          111: "rpcbind", 135: "MSRPC", 137: "NetBIOS-NS", 139: "NetBIOS-SSN", 143: "IMAP",
          443: "HTTPS", 445: "SMB", 1433: "MSSQL", 3306: "MySQL", 3389: "RDP", 5432: "PostgreSQL",
          5900: "VNC", 8080: "HTTP-alt", 27017: "MongoDB"}
-H = 7
+# Horizon and history window are configurable (dashboard Settings page sends these env vars).
+H = max(1, int(os.environ.get("AOT_HORIZON", "7")))
+HISTORY_DAYS = int(os.environ.get("AOT_HISTORY_DAYS", "0"))   # 0 = all available history
 # ask_human is the decider's "stop and ask" move: it is NOT an escalation and NOT a final action.
 ACTIONS = ["no_change", "raise_alert_level", "rate_limit_service", "geo_or_asn_block_review", "investigate", "ask_human"]
 ESCALATING = set(ACTIONS) - {"no_change", "ask_human"}
@@ -116,7 +118,7 @@ AGENT_TOOLS = {
 }
 
 SYSTEM = f"""You are the DECIDER agent of a forecast-then-prescribe SOC team. The FORECASTER has
-produced a 7-day forecast (median, p10, p90 per day; p90 is the 'plan for a bad day' level) and the
+produced a {H}-day forecast (median, p10, p90 per day; p90 is the 'plan for a bad day' level) and the
 CONTEXT agent has assembled: per-source attack intensity (7d vs 30d, computed in SQL), the top
 source IPs with their ASN/country, and notable-IP labels. Input is JSON with keys 'forecast' and
 'context'.
@@ -125,7 +127,7 @@ Task:
    Escalate (any action other than no_change or ask_human) only if the forecast p90 peak or the most
    recent actual day is more than {ELEVATED}x last_7_average (the input gives
    p90_peak_vs_last_7_average and latest_actual_vs_last_7_average). Otherwise answer no_change: most
-   weeks are normal, and a false alarm costs analyst time. The forecast band covers the NEXT 7 days,
+   weeks are normal, and a false alarm costs analyst time. The forecast band covers the NEXT {H} days,
    so do not compare the past actuals against it.
 2. STOP AND ASK when the signal is genuinely ambiguous: the ratio sits near the threshold, the
    intensity signal and the level signal disagree, or the geo/ASN evidence is too thin to justify a
@@ -220,13 +222,19 @@ _MODEL = None
 
 
 def forecast(port, as_of):
-    """Forecast the 7 days starting at as_of, using only data before as_of (and before today:
-    the newest day can be incomplete). Every forecast is logged to aot.forecasts."""
+    """Forecast the H days starting at as_of, using only data before as_of (and before today:
+    the newest day can be incomplete). Every forecast is logged to aot.forecasts.
+    AOT_HISTORY_DAYS (optional) limits how much past data Timestral sees."""
     global _MODEL
     from timestral import TimestralForecaster
-    data = rows(f"SELECT date, records FROM aot.attacks WHERE port = {port} AND date < '{as_of}' AND date < today() ORDER BY date")
-    if len(data) < 60:
-        sys.exit(f"not enough history before {as_of}")
+    cutoff = ""
+    if HISTORY_DAYS:
+        cutoff = str(date.fromisoformat(as_of) - timedelta(days=HISTORY_DAYS))
+    data = rows(f"SELECT date, records FROM aot.attacks WHERE port = {port} AND date < '{as_of}' AND date < today()"
+                + (f" AND date >= '{cutoff}'" if cutoff else "") + " ORDER BY date")
+    min_hist = max(H, min(60, HISTORY_DAYS)) if HISTORY_DAYS else 60
+    if len(data) < min_hist:
+        sys.exit(f"not enough history before {as_of} (need {min_hist} days, got {len(data)})")
     y = np.array([float(r["records"]) for r in data])
     name = os.environ.get("TIMESTRAL_MODEL", "mistralai/Timestral-123M")
     if _MODEL is None:
@@ -234,13 +242,14 @@ def forecast(port, as_of):
     fc = _MODEL.forecast(y, prediction_length=H)
     med, lo, hi = (np.asarray(x).reshape(-1)[:H] for x in (fc.median, fc.quantile(0.1), fc.quantile(0.9)))
     start = date.fromisoformat(as_of)
-    avg = float(np.mean(y[-7:]))
+    base_win = y[-H:]                      # baseline window = last H days (H configurable)
+    avg = float(np.mean(base_win))
     days = [{"date": str(start + timedelta(days=i)), "median": int(m), "p10": int(a), "p90": int(b)}
             for i, (m, a, b) in enumerate(zip(med, lo, hi))]
     peak = max(d["p90"] for d in days)
     result = {
         "service": f"{PORTS.get(port, 'port ' + str(port))} (port {port})", "model": name, "as_of": as_of,
-        "last_7_actual": [{"date": r["date"], "reports": int(r["records"])} for r in data[-7:]],
+        "last_7_actual": [{"date": r["date"], "reports": int(r["records"])} for r in data[-H:]],
         "last_7_average": int(avg),
         "p90_peak_vs_last_7_average": round(float(peak) / avg, 2) if avg else 0.0,
         "latest_actual_vs_last_7_average": round(y[-1] / avg, 2) if avg else 0.0,

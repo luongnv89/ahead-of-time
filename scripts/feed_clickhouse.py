@@ -91,6 +91,44 @@ def get_client():
             secure=os.environ.get("CLICKHOUSE_SECURE", "1") != "0",
         )
         client.command("SELECT 1")  # fail fast on bad credentials
+        if not hasattr(client, "query_rows"):
+            # clickhouse-connect >= 1.x http client lacks query_rows; adapt to the
+            # list-of-dicts contract the chdb shim below provides.
+            def _query_rows(sql, _c=client):
+                qr = _c.query(sql)
+                cols = qr.column_names
+                return [dict(zip(cols, row)) for row in qr.result_rows]
+            client.query_rows = _query_rows
+        if True:
+            # clickhouse-connect 1.x requires datetime.date/datetime objects for
+            # Date/DateTime columns; wrap insert() to coerce ISO strings.
+            _orig_insert = client.insert
+            from datetime import date as _D, datetime as _DT
+
+            def _coerce(table, data, column_names=None, _oi=_orig_insert):
+                if column_names and data:
+                    dcols = [i for i, c in enumerate(column_names)
+                             if c in ("date", "as_of")]
+                    dtcols = [i for i, c in enumerate(column_names)
+                              if c in ("ts", "created_at", "fetched")]
+                    if dcols or dtcols:
+                        rows = []
+                        for row in data:
+                            row = list(row)
+                            for i in dcols:
+                                if isinstance(row[i], str):
+                                    row[i] = _D.fromisoformat(row[i][:10])
+                            for i in dtcols:
+                                v = row[i]
+                                if isinstance(v, str):
+                                    s = v.replace(" ", "T", 1)
+                                    if s.endswith("Z"):
+                                        s = s[:-1] + "+00:00"
+                                    row[i] = _DT.fromisoformat(s)
+                            rows.append(tuple(row))
+                        return _oi(table, rows, column_names=column_names)
+                return _oi(table, data, column_names=column_names)
+            client.insert = _coerce
         return client, "cloud"
     # Local fallback: chdb embedded file (same tables as aot_agent_full.py).
     from chdb import session as chs  # noqa: PLC0415

@@ -22,6 +22,9 @@ header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:
 header img{height:30px;width:auto}
 header h1{font:600 16px var(--sans)}
 header .sub{color:var(--gray);font-size:12px}
+.extlinks{display:flex;gap:6px}
+.extlinks a{font:600 11.5px var(--sans);color:var(--gray);border:1px solid var(--line2);border-radius:4px;padding:4px 10px;text-decoration:none;white-space:nowrap}
+.extlinks a:hover{color:var(--green);border-color:var(--green)}
 nav{margin-left:auto;display:flex;gap:4px}
 nav button{font:600 12.5px var(--sans);padding:6px 14px;border-radius:4px;cursor:pointer;
   border:1px solid var(--line2);background:var(--black);color:var(--gray)}
@@ -135,6 +138,19 @@ textarea:focus,input:focus{border-color:var(--gray)}
 #timeline .tx .ev.ask_human,#timeline .tx .ev.eval{color:var(--warn)}
 #timeline .tx .ev.executed_dry_run{color:var(--green)} #timeline .tx .ev.answered{color:var(--info)}
 
+/* ---- settings ---- */
+.setwrap{padding:20px 24px 40px;max-width:720px}
+.setcard{border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:16px;background:var(--surface)}
+.setcard h2{font:600 13px var(--sans);margin-bottom:2px}
+.setcard .ph{color:var(--gray);font-size:11.5px;margin-bottom:12px}
+.setrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.setrow label{color:var(--gray);font-size:12.5px;width:180px;flex-shrink:0}
+.setrow select,.setrow input[type=text],.setrow input[type=number]{background:var(--black);border:1px solid var(--line2);color:var(--white);font:13px var(--mono);padding:6px 10px;border-radius:4px;min-width:160px}
+.setrow select:focus,.setrow input:focus{border-color:var(--gray)}
+.setnote{color:var(--gray);font-size:11.5px;font-family:var(--mono);margin-top:8px}
+#set-status{min-height:18px;font:12px var(--mono);color:var(--gray);margin-top:8px}
+#run-output{margin-top:10px;font:11.5px/1.5 var(--mono);color:#D1D5DB;background:var(--black);border:1px solid var(--line);border-radius:4px;padding:10px;white-space:pre-wrap;max-height:240px;overflow-y:auto;display:none}
+
 /* ---- topology ---- */
 .topo{padding:16px 24px 40px}
 .topo svg{width:100%;max-width:980px;height:auto;display:block;margin:0 auto}
@@ -156,43 +172,28 @@ textarea:focus,input:focus{border-color:var(--gray)}
   <img src="/assets/logo/logo-mark.svg" alt="Ahead of Time" width="30" height="30">
   <h1>Ahead of Time</h1>
   <span class="sub">Timestral forecast → Mistral decision → human gate</span>
+  <span class="extlinks">
+    <a id="lnk-langfuse" href="https://cloud.langfuse.com/" target="_blank" rel="noopener" title="Open Langfuse in a new tab">Langfuse ↗</a>
+    <a id="lnk-clickhouse" href="https://clickhouse.cloud/" target="_blank" rel="noopener" title="Open ClickHouse Cloud in a new tab">ClickHouse Cloud ↗</a>
+  </span>
   <nav>
-    <button data-v="ops" class="on" type="button">Operations</button>
-    <button data-v="overview" type="button">Overview</button>
+    <button data-v="overview" class="on" type="button">Overview</button>
+    <button data-v="ops" type="button">Proposals</button>
     <button data-v="timeline" type="button">Timeline</button>
     <button data-v="topology" type="button">Topology</button>
+    <button data-v="settings" type="button">Settings</button>
   </nav>
 </header>
 
 <div id="kpis"></div>
 
 <main>
-  <!-- ============ OPERATIONS ============ -->
-  <section class="view on ops" id="v-ops">
-    <div class="col" aria-label="Proposals">
-      <div class="sec"><span>Proposals</span><button id="refresh" type="button">refresh</button></div>
-      <ul id="plist"><li style="cursor:default;color:var(--gray)">loading…</li></ul>
-    </div>
-    <div class="col" aria-label="Proposal detail and chat">
-      <div id="detail" aria-live="polite"><p class="placeholder">Select a proposal.</p></div>
-      <div class="sec"><span>Chat → CLI</span></div>
-      <ul id="chatlog" aria-live="polite">
-        <li class="msg b">Commands: propose 23 · approve &lt;id&gt; as &lt;name&gt; · answer &lt;id&gt; as &lt;name&gt; : text · execute &lt;id&gt; · score &lt;id&gt; · what happened · help</li>
-      </ul>
-      <div class="chatbar">
-        <input type="text" id="chatin" placeholder="e.g. propose 23   ·   approve d81bdcc1 as montimage" aria-label="Chat command">
-        <button id="chatsend" type="button">Send</button>
-      </div>
-      <p class="hint">Approve / reject / answer run through aot_agent_full.py — the human gate is preserved: the CLI confirmation is typed with your name.</p>
-    </div>
-  </section>
-
-  <!-- ============ OVERVIEW ============ -->
-  <section class="view" id="v-overview">
+  <!-- ============ OVERVIEW (home) ============ -->
+  <section class="view on" id="v-overview">
     <div class="ovgrid">
       <div class="panel full">
         <h2>Attack volume — all 21 services, last 120 days</h2>
-        <div class="ph">Daily scan records aggregated in ClickHouse (sum over ports). Spikes = waves the forecaster watches.</div>
+        <div class="ph">Daily scan records aggregated in ClickHouse (sum over ports). Hover for exact values; orange dots = wave days.</div>
         <div id="storyChart"></div>
       </div>
       <div class="panel">
@@ -213,6 +214,26 @@ textarea:focus,input:focus{border-color:var(--gray)}
     </div>
   </section>
 
+  <!-- ============ PROPOSALS (detail) ============ -->
+  <section class="view ops" id="v-ops">
+    <div class="col" aria-label="Proposals">
+      <div class="sec"><span>Proposals</span><button id="refresh" type="button">refresh</button></div>
+      <ul id="plist"><li style="cursor:default;color:var(--gray)">loading…</li></ul>
+    </div>
+    <div class="col" aria-label="Proposal detail and chat">
+      <div id="detail" aria-live="polite"><p class="placeholder">Select a proposal.</p></div>
+      <div class="sec"><span>Chat → CLI</span></div>
+      <ul id="chatlog" aria-live="polite">
+        <li class="msg b">Commands: propose 23 · approve &lt;id&gt; as &lt;name&gt; · answer &lt;id&gt; as &lt;name&gt; : text · execute &lt;id&gt; · score &lt;id&gt; · what happened · help</li>
+      </ul>
+      <div class="chatbar">
+        <input type="text" id="chatin" placeholder="e.g. propose 23   ·   approve d81bdcc1 as montimage" aria-label="Chat command">
+        <button id="chatsend" type="button">Send</button>
+      </div>
+      <p class="hint">Approve / reject / answer run through aot_agent_full.py — the human gate is preserved: the CLI confirmation is typed with your name.</p>
+    </div>
+  </section>
+
   <!-- ============ TIMELINE ============ -->
   <section class="view" id="v-timeline">
     <div class="sec"><span>Event timeline — newest first</span><button id="trefresh" type="button">refresh</button></div>
@@ -223,6 +244,81 @@ textarea:focus,input:focus{border-color:var(--gray)}
   <section class="view" id="v-topology">
     <div class="sec"><span>Agent pipeline — where each proposal comes from</span></div>
     <div class="topo" id="topo"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="v-settings">
+    <div class="setwrap">
+      <div class="setcard">
+        <h2>Forecast window &amp; horizon</h2>
+        <div class="ph">Exported to aot_agent_full.py as AOT_HISTORY_DAYS and AOT_HORIZON. Saved to aot_settings.json in the repo root.</div>
+        <div class="setrow">
+          <label for="s-history">History window</label>
+          <select id="s-history">
+            <option value="7">7 days</option>
+            <option value="14">14 days</option>
+            <option value="30">30 days</option>
+            <option value="60">60 days</option>
+            <option value="90">90 days</option>
+          </select>
+          <span class="setnote">how much history the forecaster sees</span>
+        </div>
+        <div class="setrow">
+          <label for="s-horizon">Forecast horizon</label>
+          <select id="s-horizon">
+            <option value="1">1 day</option>
+            <option value="7">7 days</option>
+            <option value="14">14 days</option>
+            <option value="30">30 days</option>
+          </select>
+          <span class="setnote">prediction_length (Timestral)</span>
+        </div>
+      </div>
+
+      <div class="setcard">
+        <h2>Schedule</h2>
+        <div class="ph">How often a new forecast proposal is generated automatically.</div>
+        <div class="setrow">
+          <label for="s-schedule">Run forecast</label>
+          <select id="s-schedule">
+            <option value="live">Live (on every propose)</option>
+            <option value="every5">Every 5 minutes</option>
+            <option value="every10">Every 10 minutes</option>
+            <option value="manual">Manual only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="setcard">
+        <h2>Manual run</h2>
+        <div class="ph">Trigger a forecast for a port right now (default 23).</div>
+        <div class="setrow">
+          <label for="s-port">Port</label>
+          <input type="number" id="s-port" min="1" max="65535" value="23">
+          <button id="s-run" class="primary" type="button" style="font:600 12.5px var(--sans);padding:7px 14px;border-radius:4px;cursor:pointer;border:1px solid var(--white);background:var(--white);color:var(--black)">Run forecast now</button>
+        </div>
+        <div id="set-status"></div>
+        <pre id="run-output"></pre>
+      </div>
+
+      <div class="setcard">
+        <h2>External systems</h2>
+        <div class="ph">Links shown in the header (open in new tabs).</div>
+        <div class="setrow">
+          <label for="s-langfuse">Langfuse project</label>
+          <input type="text" id="s-langfuse" style="min-width:360px" spellcheck="false">
+        </div>
+        <div class="setrow">
+          <label for="s-ch">ClickHouse Cloud</label>
+          <input type="text" id="s-ch" style="min-width:360px" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="controls" style="margin-top:0">
+        <button id="s-save" class="primary" type="button">Save settings</button>
+      </div>
+      <div id="save-status" style="min-height:18px;font:12px var(--mono);color:var(--gray);margin-top:6px"></div>
+    </div>
   </section>
 </main>
 
@@ -314,14 +410,52 @@ function bandChart(payload, actuals){
   const rl=(actuals||[]).map((a,i)=>`${i?" ":""}${X(hist.length+fc.length+i)},${Y(a.records)}`).join("");
   const labels=pts.map((p,i)=> (i===0||i===pts.length-1||i===hist.length-1)
     ? `<text x="${X(i)}" y="${H-6}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="middle">${esc(p.d.slice(5))}</text>` : "").join("");
-  return `<svg id="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast band versus actuals">
+  // hover: crosshair + focus dot + capture layer
+  const hover = `<line class="xh" x1="0" y1="${P.t}" x2="0" y2="${H-P.b}" stroke="#6B7280" stroke-dasharray="3 3" style="display:none"/>
+    <circle class="fd" r="4" fill="#fff" stroke="#22C55E" stroke-width="2" style="display:none"/>
+    <rect class="cap" x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}" fill="transparent"/>`;
+  return `<svg id="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast band versus actuals" style="cursor:crosshair"
+    data-pts='${esc(JSON.stringify(pts.map(p=>({d:p.d,v:p.v??null,med:p.med??null,p10:p.p10??null,p90:p.p90??null,kind:p.kind}))))}'>
     <polygon points="${band}" fill="#22C55E" opacity="0.14"/>
     <polyline points="${act}" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
     <polyline points="${med}" fill="none" stroke="#22C55E" stroke-width="1.6" stroke-dasharray="4 3"/>
     ${rl?`<polyline points="${rl}" fill="none" stroke="#F59E0B" stroke-width="1.6"/>`:""}
-    ${labels}
+    ${labels}${hover}
   </svg>
-  <div class="legend"><span><i style="background:#fff"></i>last 7 actual</span><span><i style="background:#22C55E"></i>median forecast</span><span><i style="background:#22C55E;opacity:.35"></i>p10–p90 band</span>${rl?'<span><i style="background:#F59E0B"></i>records after as_of</span>':""}</div>`;
+  <div class="legend"><span><i style="background:#fff"></i>last 7 actual</span><span><i style="background:#22C55E"></i>median forecast</span><span><i style="background:#22C55E;opacity:.35"></i>p10–p90 band</span>${rl?'<span><i style="background:#F59E0B"></i>records after as_of</span>':""}<span style="color:#4B5563">hover for exact values</span></div>`;
+}
+
+/* bind hover behaviour to a band chart svg (called after #detail is rendered) */
+function bindBandChart(){
+  const svg = document.querySelector("#chart");
+  if(!svg) return;
+  const pts = JSON.parse(svg.dataset.pts || "[]");
+  if(!pts.length) return;
+  const W=640,H=200,P={l:8,r:8,t:12,b:20};
+  const all=[];
+  pts.forEach(p=>{ if(p.v!=null)all.push(p.v); if(p.p10!=null){all.push(p.p10,p.p90);} });
+  if(!all.length) return;
+  const lo=Math.min(...all), hi=Math.max(...all), span=(hi-lo)||1;
+  const X=i=>P.l+(W-P.l-P.r)*i/Math.max(1,pts.length-1);
+  const Y=v=>P.t+(H-P.t-P.b)*(1-(v-lo)/span);
+  const xh=svg.querySelector(".xh"), fd=svg.querySelector(".fd"), cap=svg.querySelector(".cap");
+  cap.addEventListener("mousemove", ev=>{
+    const r=svg.getBoundingClientRect();
+    const sx=(ev.clientX-r.left)*(W/r.width);
+    const i=Math.max(0,Math.min(pts.length-1,Math.round((sx-P.l)/((W-P.l-P.r)/Math.max(1,pts.length-1)))));
+    const p=pts[i];
+    const cx=X(i);
+    const v = p.v!=null ? p.v : p.med;
+    if(v==null){ hideTip(); return; }
+    xh.setAttribute("x1",cx); xh.setAttribute("x2",cx); xh.style.display="";
+    fd.setAttribute("cx",cx); fd.setAttribute("cy",Y(v)); fd.style.display="";
+    const kind = {actual:"actual", fc:"forecast", real:"realized"}[p.kind]||p.kind;
+    let html = `<div style="color:#9CA3AF">${esc(p.d)} · ${kind}</div>`;
+    if(p.v!=null) html += `<div style="font-weight:700;color:#fff">${fmt(p.v)} records</div>`;
+    if(p.med!=null) html += `<div style="color:#22C55E">median ${fmt(p.med)}</div><div style="color:#6B7280">p10 ${fmt(p.p10)} · p90 ${fmt(p.p90)}</div>`;
+    showTip(html, ev.clientX, ev.clientY);
+  });
+  cap.addEventListener("mouseleave", ()=>{ xh.style.display="none"; fd.style.display="none"; hideTip(); });
 }
 
 /* ---------------- detail pane ---------------- */
@@ -364,6 +498,7 @@ async function select(id){
       <div class="controls"><button id="b-answer-send" class="primary" type="button">Send answer</button></div>
     </div>
     <div id="status"></div>`;
+  bindBandChart();
   const name = () => ($("#opname")||{}).value?.trim();
   const say = (m,err)=>{ const el=$("#status"); if(el){ el.textContent=m; el.style.color=err?"var(--danger)":"var(--gray)"; } };
   const act = async (cmd, okMsg)=>{
@@ -411,6 +546,29 @@ $("#chatin").addEventListener("keydown",e=>{ if(e.key==="Enter") sendChat(); });
 $("#refresh").onclick=()=>{ loadList(); loadKpis(); };
 
 /* ---------------- overview view ---------------- */
+/* Interactive line chart: crosshair + value tooltip on hover. */
+const TIP_ID = "aot-tip";
+function ensureTip(){
+  let t = document.getElementById(TIP_ID);
+  if(!t){
+    t = document.createElement("div");
+    t.id = TIP_ID;
+    t.style.cssText = "position:fixed;z-index:99;pointer-events:none;background:#111;border:1px solid #2E2E2E;border-radius:5px;padding:7px 10px;font:11.5px/1.45 ui-monospace,Menlo,monospace;color:#fff;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5);max-width:240px";
+    document.body.appendChild(t);
+  }
+  return t;
+}
+function showTip(html, x, y){
+  const t = ensureTip();
+  t.innerHTML = html; t.style.display = "block";
+  const w = t.offsetWidth, h = t.offsetHeight;
+  let L = x + 14, T = y - h - 10;
+  if(L + w > window.innerWidth - 8) L = x - w - 14;
+  if(T < 8) T = y + 16;
+  t.style.left = L + "px"; t.style.top = T + "px";
+}
+function hideTip(){ const t = document.getElementById(TIP_ID); if(t) t.style.display = "none"; }
+
 function lineChart(el, rows, key, opts={}){
   if(!rows||!rows.length){ el.innerHTML='<p style="color:var(--gray)">no data</p>'; return; }
   const W=920,H=opts.h||220,P={l:46,r:10,t:12,b:24};
@@ -429,14 +587,35 @@ function lineChart(el, rows, key, opts={}){
   // spike markers: days > 2x median
   const sorted=[...vs].sort((a,b)=>a-b), med=sorted[Math.floor(sorted.length/2)]||1;
   const spikes=rows.map((r,i)=>({r,i})).filter(({r})=>Number(r[key])>2*med && Number(r[key])>0)
-    .map(({r,i})=>`<circle cx="${X(i)}" cy="${Y(Number(r[key]))}" r="3.5" fill="#F59E0B"><title>${esc(r.date)}: ${fmt(r[key])}</title></circle>`).join("");
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="time series">
+    .map(({r,i})=>`<circle cx="${X(i)}" cy="${Y(Number(r[key]))}" r="3.5" fill="#F59E0B"/>`).join("");
+  // hover overlay: capture layer + crosshair + focus dot
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="time series" style="cursor:crosshair">
     ${ticks}
     <polygon points="${area}" fill="#22C55E" opacity="0.10"/>
     <polyline points="${line}" fill="none" stroke="#22C55E" stroke-width="1.6"/>
     ${spikes}${xl}
+    <line class="xh" x1="0" y1="${P.t}" x2="0" y2="${H-P.b}" stroke="#6B7280" stroke-dasharray="3 3" style="display:none"/>
+    <circle class="fd" r="4.5" fill="#fff" stroke="#22C55E" stroke-width="2" style="display:none"/>
+    <rect class="cap" x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}" fill="transparent"/>
   </svg>
-  <div class="legend"><span><i style="background:#22C55E"></i>daily records</span><span><b style="background:#F59E0B;border-radius:50%"></b>wave days (&gt;2× median)</span></div>`;
+  <div class="legend"><span><i style="background:#22C55E"></i>daily records</span><span><b style="background:#F59E0B;border-radius:50%"></b>wave days (&gt;2× median)</span><span style="color:#4B5563">hover for exact values</span></div>`;
+  const svg=el.querySelector("svg"), cap=svg.querySelector(".cap"), xh=svg.querySelector(".xh"), fd=svg.querySelector(".fd");
+  const move = ev => {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) * (W / r.width);           // viewBox x
+    const i = Math.max(0, Math.min(n-1, Math.round((sx - P.l) / ((W-P.l-P.r)/Math.max(1,n-1)))));
+    const row = rows[i], v = Number(row[key]||0);
+    const cx = X(i), cy = Y(v);
+    xh.setAttribute("x1",cx); xh.setAttribute("x2",cx); xh.style.display="";
+    fd.setAttribute("cx",cx); fd.setAttribute("cy",cy); fd.style.display="";
+    const spike = v > 2*med && v > 0;
+    showTip(`<div style="color:#9CA3AF">${esc(row.date)}</div>
+      <div style="font-weight:700;color:${spike?'#F59E0B':'#22C55E'}">${fmt(v)} records</div>
+      ${spike?'<div style="color:#F59E0B">wave day · &gt;2× median</div>':`<div style="color:#6B7280">${(v/(med||1)).toFixed(2)}× median</div>`}`,
+      ev.clientX, ev.clientY);
+  };
+  cap.addEventListener("mousemove", move);
+  cap.addEventListener("mouseleave", ()=>{ xh.style.display="none"; fd.style.display="none"; hideTip(); });
 }
 
 function hbars(el, items, opts={}){
@@ -476,18 +655,34 @@ function fcScatter(el, rows){
   const Y=v=>P.t+(H-P.t-P.b)*(1-Math.min(v,hi)/hi);
   const pts=rows.map((r,i)=>{
     const c=Number(r.ratio)>=1.25?"#F59E0B":"#22C55E";
-    return `<circle cx="${X(i)}" cy="${Y(Number(r.ratio))}" r="4" fill="${c}" opacity=".85"><title>${esc(r.as_of)} port ${esc(r.port)}: ${Number(r.ratio).toFixed(2)}×</title></circle>`;
+    return `<circle cx="${X(i)}" cy="${Y(Number(r.ratio))}" r="4" fill="${c}" opacity=".85"/>`;
   }).join("");
   const thr=Y(1.25);
   const xl=rows.map((r,i)=> i%Math.ceil(rows.length/8)===0?`<text x="${X(i)}" y="${H-10}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="middle">${esc(String(r.as_of).slice(5))}</text>`:"").join("");
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast p90 ratios over time">
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast p90 ratios over time" style="cursor:crosshair">
     <line x1="${P.l}" y1="${thr}" x2="${W-P.r}" y2="${thr}" stroke="#EF4444" stroke-dasharray="4 4"/>
     <text x="${W-P.r}" y="${thr-5}" fill="#EF4444" font-size="9" font-family="monospace" text-anchor="end">1.25× escalation threshold</text>
     ${pts}${xl}
+    <line class="xh" x1="0" y1="${P.t}" x2="0" y2="${H-P.b}" stroke="#6B7280" stroke-dasharray="3 3" style="display:none"/>
+    <rect class="cap" x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}" fill="transparent"/>
     <text x="${P.l-6}" y="${P.t+8}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="end">${hi.toFixed(1)}×</text>
     <text x="${P.l-6}" y="${H-P.b}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="end">0</text>
   </svg>
-  <div class="legend"><span><b style="background:#22C55E;border-radius:50%"></b>normal</span><span><b style="background:#F59E0B;border-radius:50%"></b>above 1.25× threshold</span></div>`;
+  <div class="legend"><span><b style="background:#22C55E;border-radius:50%"></b>normal</span><span><b style="background:#F59E0B;border-radius:50%"></b>above 1.25× threshold</span><span style="color:#4B5563">hover for exact values</span></div>`;
+  // hover: nearest point tooltip
+  const svg=el.querySelector("svg"), cap=svg.querySelector(".cap"), xh=svg.querySelector(".xh");
+  cap.addEventListener("mousemove", ev=>{
+    const r=svg.getBoundingClientRect();
+    const sx=(ev.clientX-r.left)*(W/r.width);
+    const i=Math.max(0,Math.min(rows.length-1,Math.round((sx-P.l)/((W-P.l-P.r)/Math.max(1,rows.length-1)))));
+    const row=rows[i], ratio=Number(row.ratio||0);
+    xh.setAttribute("x1",X(i)); xh.setAttribute("x2",X(i)); xh.style.display="";
+    const above = ratio>=1.25;
+    showTip(`<div style="color:#9CA3AF">${esc(row.as_of)} · port :${esc(row.port)}</div>
+      <div style="font-weight:700;color:${above?'#F59E0B':'#22C55E'}">${ratio.toFixed(2)}× p90 peak ratio</div>
+      <div style="color:#6B7280">${above?'above':'below'} 1.25× escalation threshold</div>`, ev.clientX, ev.clientY);
+  });
+  cap.addEventListener("mouseleave", ()=>{ xh.style.display="none"; hideTip(); });
 }
 
 /* ---------------- timeline ---------------- */
@@ -573,9 +768,61 @@ function loadTopology(){
     intel labels, the decider prescribes an action — or stops and asks. The human gate decides; execute is a dry run.</p>`;
 }
 
+/* ---------------- settings ---------------- */
+async function loadSettings(){
+  try{
+    const s = await api("/api/settings");
+    $("#s-history").value = String(s.history_days ?? 7);
+    $("#s-horizon").value = String(s.horizon_days ?? 7);
+    $("#s-schedule").value = s.schedule ?? "live";
+    $("#s-port").value = s.port ?? 23;
+    $("#s-langfuse").value = s.langfuse_url ?? "";
+    $("#s-ch").value = s.clickhouse_url ?? "";
+    if(s.langfuse_url) $("#lnk-langfuse").href = s.langfuse_url;
+    if(s.clickhouse_url) $("#lnk-clickhouse").href = s.clickhouse_url;
+  }catch(e){ console.error(e); }
+}
+$("#s-save").onclick = async ()=>{
+  const body = {
+    history_days: Number($("#s-history").value),
+    horizon_days: Number($("#s-horizon").value),
+    schedule: $("#s-schedule").value,
+    port: Number($("#s-port").value),
+    langfuse_url: $("#s-langfuse").value.trim(),
+    clickhouse_url: $("#s-ch").value.trim(),
+  };
+  const el = $("#save-status");
+  el.textContent = "saving…"; el.style.color = "var(--gray)";
+  try{
+    const r = await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j = await r.json();
+    if(j.error){ el.textContent = "error: "+j.error; el.style.color = "var(--danger)"; return; }
+    el.textContent = "saved → aot_settings.json (AOT_HORIZON="+j.horizon_days+", AOT_HISTORY_DAYS="+j.history_days+")";
+    el.style.color = "var(--green)";
+    $("#lnk-langfuse").href = j.langfuse_url; $("#lnk-clickhouse").href = j.clickhouse_url;
+  }catch(e){ el.textContent = "save failed: "+e; el.style.color = "var(--danger)"; }
+};
+$("#s-run").onclick = async ()=>{
+  const btn = $("#s-run"), st = $("#set-status"), out = $("#run-output");
+  btn.disabled = true; st.textContent = "running forecast…"; st.style.color = "var(--gray)";
+  out.style.display = "block"; out.textContent = "…";
+  try{
+    const port = Number($("#s-port").value) || 23;
+    const r = await fetch("/api/forecast/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({port})});
+    const j = await r.json();
+    out.textContent = j.output || j.error || "(no output)";
+    st.textContent = j.ok ? "forecast done for port "+j.port : "forecast failed";
+    st.style.color = j.ok ? "var(--green)" : "var(--danger)";
+    loadList(); loadKpis();
+  }catch(e){ st.textContent = "run failed: "+e; st.style.color = "var(--danger)"; }
+  btn.disabled = false;
+};
+
 /* ---------------- boot ---------------- */
 loadList();
 loadKpis();
+loadSettings();
+loadOverview();   // home view is now Overview — render its charts immediately
 </script>
 </body>
 </html>
