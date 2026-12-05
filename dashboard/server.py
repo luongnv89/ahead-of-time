@@ -607,6 +607,10 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
+            if path == "/favicon.ico":
+                # tiny inline SVG favicon (clock mark) — avoids a 404 in the console
+                self._send(200, b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0B0F14"/><circle cx="16" cy="16" r="10" fill="none" stroke="#22C55E" stroke-width="2.5"/><path d="M16 9v7l5 3" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round"/></svg>', "image/svg+xml")
+                return
             if path == "/":
                 self._send(200, PAGE, "text/html; charset=utf-8")
             elif path == "/landing":

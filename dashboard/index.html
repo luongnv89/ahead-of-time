@@ -384,7 +384,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = n => n == null ? "—" : Number(n).toLocaleString("en-US");
 const fmtK = n => n == null ? "—" : (n>=1e6 ? (n/1e6).toFixed(1)+"M" : n>=1e3 ? (n/1e3).toFixed(0)+"k" : String(Math.round(n)));
 
-async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+async function api(path, opts){ const r = await fetch(path, opts); if(!r.ok){ let d; try{ d = await r.json(); }catch(e){} throw new Error((d&&d.error) || `HTTP ${r.status}`); } return r.json(); }
 
 /* ---------------- view switching ---------------- */
 document.querySelectorAll("nav button").forEach(b => {
@@ -403,7 +403,7 @@ document.querySelectorAll("nav button").forEach(b => {
 async function loadKpis(){
   try{
     const o = await api("/api/overview");
-    const pend = o.proposals.pending||0, appr=(o.proposals.approved||0)+(o.proposals.executed_dry_run||0);
+    const pend = (o.proposals||{}).pending||0, appr=((o.proposals||{}).approved||0)+((o.proposals||{}).executed_dry_run||0);
     $("#kpis").innerHTML = `
       <div class="kpi"><div class="v">${o.ports}</div><div class="k">service series</div></div>
       <div class="kpi"><div class="v">${fmtK(o.total_records)}</div><div class="k">scan records</div></div>
@@ -412,7 +412,10 @@ async function loadKpis(){
       <div class="kpi"><div class="v g">${appr}</div><div class="k">approved/executed</div></div>
       <div class="kpi"><div class="v">${o.forecasts_logged}</div><div class="k">forecasts logged</div></div>
       <div class="kpi"><div class="v ${o.avg_p90_ratio>=1.25?"w":""}">${(o.avg_p90_ratio||0).toFixed(2)}×</div><div class="k">avg p90 ratio</div></div>`;
-  }catch(e){ console.error(e); }
+  }catch(e){
+    $("#kpis").innerHTML = `<div class="kpi"><div class="v" style="color:var(--danger)">!</div><div class="k">data load failed: ${esc(e.message||e)}</div></div>`;
+    console.error(e);
+  }
 }
 
 /* ---------------- proposals list ---------------- */
@@ -726,7 +729,10 @@ async function loadOverview(){
     fetch("/api/fcscatter").then(r=>r.json()).then(fc=>{
       if(Array.isArray(fc)&&fc.length) fcScatter($("#fcChart"), fc);
     }).catch(()=>{});
-  }catch(e){ console.error(e); }
+  }catch(e){
+    $("#storyChart").innerHTML = `<p style="color:var(--danger)">chart failed to load: ${esc(e.message||e)} — reload to retry</p>`;
+    console.error(e);
+  }
 }
 
 function fcScatter(el, rows){
