@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install deps
-        run: pip install mistralai langfuse chdb pandas
+        run: pip install mistralai langfuse chdb pandas mcp
       - name: Entry point help
         run: python aot_agent_full.py --help
       - name: Load datasets into chdb
