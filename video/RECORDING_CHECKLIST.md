@@ -1,4 +1,4 @@
-# Recording checklist — Ahead of Time demo video (300 s cap · target 4:30)
+# Recording checklist — Ahead of Time demo video (300 s cap · target 4:35)
 
 One clip per segment → `video/clips/01.mov` … `13.mov` (macOS Cmd+Shift+5, 1920×1080, 30 fps).
 Voice-over AFTER all clips exist (`video/audio/NN.wav`, cues in `demo.srt`).
@@ -18,6 +18,7 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 1 → 2 → 3 → 4 (easy/static-ish) → 5, 9, 12 (slides/diagrams) → THEN live run: 6 → 7 → 8 → 10 → 11 → 13.
 (Segment 05 grew to ~20 s: Diagram 1 dataflow + Diagram 3 topology; if the total slips past 4:40, drop the Diagram 3 beat.)
 (The live approve in 10 must precede the audit query in 11; the Langfuse trace in 07 must be of the run in 06.)
+(Timing: segment 07 grew by ~5 s (Scores tab + cost-line beats, each marked "drop first if over time") → total 4:35. If the total slips past 4:30, drop those two beats — the original 270 s plan is intact without them.)
 
 ---
 
@@ -64,27 +65,29 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 - [ ] NOTE: this run creates a NEW proposal — record the id shown; shots 07/08 use this run's trace.
       If time is tight you may reuse existing d9f0f797 for shot 08's card, but shot 07's trace must match shot 06's run.
 
-## Segment 07 — 01:55–02:22 — Langfuse trace + forecast overlay
+## Segment 07 — 01:55–02:27 — Langfuse trace + scores + forecast overlay
 - [ ] Click "view Langfuse trace ↗" (from segment 06's result)
 - [ ] Show orchestrator span → child spans (forecaster / context / decider)
 - [ ] Hover latency + token usage on 2–3 spans
+- [ ] ADDED BEAT (~5 s) — *drop first if over time*: open the trace → **Scores** tab → show `action_justified` + `band_coverage` values for this run (pushed by the CLI `score`/eval step; makes the scored evaluation visible on camera)
+- [ ] ADDED BEAT (~3 s) — *drop first if over time*: brief pan back to the guided-run result panel (segment 06) — point at the **cost line** in the run result (cost per run, alongside latency)
 - [ ] Back to dashboard → scroll up to the history chart
 - [ ] Show the forecast overlay: orange dashed expected line + shaded p10–p90 band
 - [ ] Hover the band once (values tooltip)
 - [ ] Do NOT show: Langfuse project settings, org name, other projects, any secret in URLs
 
-## Segment 08 — 02:22–02:50 — Phase 3 PRESCRIBE: live proposal
+## Segment 08 — 02:27–02:55 — Phase 3 PRESCRIBE: live proposal
 - [ ] Dashboard → **Proposals** tab → select **d9f0f797** (port 445, pending, raise_alert_level)
 - [ ] Slow scroll: action badge → reason (p90 42,139 on 2026-12-07 = 1.56× avg 27,047, threshold 1.25×) → techniques T1046 / T1190 / T1110 → confidence medium
 - [ ] Brief cut (2–3 s) to **c0cd4ad4** (port 21) → show the ask_human question box ("stop and ask")
 - [ ] Overlay cards added in edit (exact text in storyboard row 08)
 
-## Segment 09 — 02:50–03:15 — Phase 6 LEARN: backtest cards
+## Segment 09 — 02:55–03:20 — Phase 6 LEARN: backtest cards
 - [ ] Full-screen the 3-card data slide (numbers final in storyboard row 09 — copy verbatim)
 - [ ] Cards appear one by one (edit or slide build)
 - [ ] Do not paraphrase numbers on the card — they are graded for accuracy
 
-## Segment 10 — 03:15–03:40 — Phase 4 HUMAN DECISION: approve at the gate
+## Segment 10 — 03:20–03:45 — Phase 4 HUMAN DECISION: approve at the gate
 - [ ] Dashboard → Proposals → d9f0f797 (or the new proposal from segment 06 if you prefer)
 - [ ] Type your **operator name** in the operator-name field
 - [ ] Click **Approve**
@@ -92,7 +95,7 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 - [ ] Show the CLI confirmation echoed in the run output (server types `approve <id>` + confirmation into the CLI PTY — the human gate is preserved)
 - [ ] This approval is real and fine — execution is dry-run only
 
-## Segment 11 — 03:40–03:58 — Phase 5 EXECUTE: dry run + audit
+## Segment 11 — 03:45–04:03 — Phase 5 EXECUTE: dry run + audit
 - [ ] ClickHouse console → SQL playground:
   `SELECT id, ts, event FROM aot.events ORDER BY ts DESC LIMIT 10;`
   → the approval/execution events from segment 10 must be at the top (run AFTER segment 10)
@@ -100,12 +103,12 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 - [ ] Brief cut to the decision's Langfuse trace (link shown in segment 10's result if present)
 - [ ] Overlay: `execute = dry run only · score = Langfuse (action_justified, band_coverage)`
 
-## Segment 12 — 03:58–04:18 — Phase 6 LEARN: future work loop
+## Segment 12 — 04:03–04:23 — Phase 6 LEARN: future work loop
 - [ ] Full-screen `video/diagrams.html` → Diagram 1, focus on the ⑥ Learn subgraph + dashed loop arrow (badge `FUTURE WORK — not built` added in edit)
 - [ ] Optional 2nd beat: Diagram 2 (proposal-lifecycle sequence diagram) on the same page, scroll to it
 - [ ] Hold ~18 s
 
-## Segment 13 — 04:18–04:30 — Close
+## Segment 13 — 04:23–04:35 — Close
 - [ ] Full-screen https://luongnv.com/ahead-of-time/ (landing page — carries sponsor labels)
 - [ ] Hold ~8 s → end card: `luongnv.com/ahead-of-time · github.com/luongnv89/ahead-of-time · Apache-2.0` + `Timestral · Mistral Large 4 · ClickHouse Cloud · Langfuse`
 
@@ -125,6 +128,7 @@ SELECT * FROM aot.forecasts ORDER BY created_at DESC LIMIT 5;
 
 ## Post-recording
 - [ ] Assemble clips with captions (`demo.srt` — regenerate cues for the 13-shot script; old 10-cue file is stale) and check total ≤ 300 s
+- [ ] Verify graded observability shots survived the cut: segment 07's Scores tab (action_justified + band_coverage) and the cost line in the guided-run result panel — both marked "drop first if over time", but if either was dropped, re-cut it in from the 07 raw take
 - [ ] Verify required-stack visibility: Timestral (S4/S6/S7), Mistral Large 4 (S6/S8), ClickHouse Cloud (S3/S11), Langfuse (S7/S10/S11/S13)
 - [ ] Verify honest misses visible: shot 09 cards (no skill past day 3 · naive beats short windows · band coverage below nominal)
 - [ ] Final frame-exact check: no secrets in any frame (scrub 03, 04, 06, 10, 11 especially — terminal + console shots)

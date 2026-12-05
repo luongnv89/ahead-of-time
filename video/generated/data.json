@@ -1,0 +1,544 @@
+{
+ "fetched_at": "2026-12-05 15:33 UTC",
+ "collect": [
+  {
+   "sql": "SELECT count(), min(date), max(date) FROM aot.attacks",
+   "cols": [
+    "count()",
+    "min(date)",
+    "max(date)"
+   ],
+   "rows": [
+    [
+     "30134",
+     "2023-01-01",
+     "2026-12-05"
+    ]
+   ]
+  },
+  {
+   "sql": "SELECT count() FROM aot.intel",
+   "cols": [
+    "count()"
+   ],
+   "rows": [
+    [
+     "586028"
+    ]
+   ]
+  },
+  {
+   "sql": "SELECT count(DISTINCT port) FROM aot.attacks",
+   "cols": [
+    "countDistinct(port)"
+   ],
+   "rows": [
+    [
+     "21"
+    ]
+   ]
+  }
+ ],
+ "forecast_count": {
+  "sql": "SELECT count() FROM aot.forecasts",
+  "cols": [
+   "count()"
+  ],
+  "rows": [
+   [
+    "153"
+   ]
+  ]
+ },
+ "events": {
+  "sql": "SELECT id, ts, event, actor FROM aot.events ORDER BY ts DESC LIMIT 10",
+  "cols": [
+   "id",
+   "ts",
+   "event",
+   "actor"
+  ],
+  "rows": [
+   [
+    "1120dd5c",
+    "2026-12-05 15:33:42.640000",
+    "pending",
+    "agent"
+   ],
+   [
+    "9dfd4a64",
+    "2026-12-05 15:32:48.124000",
+    "scored",
+    "system"
+   ],
+   [
+    "9dfd4a64",
+    "2026-12-05 15:32:47.875000",
+    "eval",
+    "agent"
+   ],
+   [
+    "fa748fdd",
+    "2026-12-05 15:32:42.377000",
+    "scored",
+    "system"
+   ],
+   [
+    "fa748fdd",
+    "2026-12-05 15:32:40.271000",
+    "pending",
+    "agent"
+   ],
+   [
+    "bea5271c",
+    "2026-12-05 15:32:21.061000",
+    "scored",
+    "system"
+   ],
+   [
+    "bea5271c",
+    "2026-12-05 15:32:20.747000",
+    "eval",
+    "agent"
+   ],
+   [
+    "9aeff812",
+    "2026-12-05 15:31:50.571000",
+    "scored",
+    "system"
+   ],
+   [
+    "9aeff812",
+    "2026-12-05 15:31:50.213000",
+    "eval",
+    "agent"
+   ],
+   [
+    "a186ba8a",
+    "2026-12-05 15:31:32.036000",
+    "scored",
+    "system"
+   ]
+  ]
+ },
+ "ledger": {
+  "sql": "SELECT id, port, as_of, model, horizon, p90_peak, p90_peak_ratio, created_at FROM aot.forecasts ORDER BY created_at DESC LIMIT 5",
+  "cols": [
+   "id",
+   "port",
+   "as_of",
+   "model",
+   "horizon",
+   "p90_peak",
+   "p90_peak_ratio",
+   "created_at"
+  ],
+  "rows": [
+   [
+    "57b98e0c",
+    "27017",
+    "2026-08-11",
+    "mistralai/Timestral-123M",
+    "7",
+    "10844",
+    "1.47",
+    "2026-12-05 15:33:41.161000"
+   ],
+   [
+    "900916d2",
+    "5900",
+    "2026-09-01",
+    "mistralai/Timestral-123M",
+    "7",
+    "17094",
+    "2.2800000000000002",
+    "2026-12-05 15:32:59.908000"
+   ],
+   [
+    "dae71fb1",
+    "445",
+    "2026-12-05",
+    "mistralai/Timestral-123M",
+    "7",
+    "44845",
+    "1.52",
+    "2026-12-05 15:32:35.230000"
+   ],
+   [
+    "11c84a0a",
+    "5900",
+    "2026-11-03",
+    "mistralai/Timestral-123M",
+    "7",
+    "56707",
+    "3.83",
+    "2026-12-05 15:32:35.165000"
+   ],
+   [
+    "5e7ee9d8",
+    "3389",
+    "2026-08-03",
+    "mistralai/Timestral-123M",
+    "7",
+    "52098",
+    "1.3599999999999999",
+    "2026-12-05 15:32:04.247000"
+   ]
+  ]
+ },
+ "proposals": {
+  "d9f0f797": {
+   "port": 445,
+   "as_of": "2026-12-05",
+   "proposal": {
+    "action": "raise_alert_level",
+    "reason": "Forecast p90 peak reaches 42,139 reports on 2026-12-07, which is 1.56x the last-7-day average of 27,047 and exceeds the 1.25x escalation threshold, even though the latest actual day (1.08x) and per-source intensity (1.1x, signal 'mixed') are near normal, so a bad-day surge is plausible but not yet confirmed.",
+    "techniques": [
+     "T1046",
+     "T1190",
+     "T1110"
+    ],
+    "mitigations": [
+     "Network Intrusion Prevention",
+     "Limit Access to Resource Over Network"
+    ],
+    "confidence": "medium"
+   },
+   "verified": {
+    "T1046": "Network Service Discovery",
+    "T1190": "Exploit Public-Facing Application",
+    "T1110": "Brute Force"
+   },
+   "trace_id": "f4088ba154f51026f55b8f7324850fdd",
+   "tokens": {
+    "input": 2309,
+    "output": 1667
+   },
+   "forecast": {
+    "last_7_average": 27047,
+    "p90_peak_vs_last_7_average": 1.56,
+    "latest_actual_vs_last_7_average": 1.08,
+    "forecast_next_7": [
+     {
+      "date": "2026-12-05",
+      "median": 27275,
+      "p10": 16341,
+      "p90": 41399
+     },
+     {
+      "date": "2026-12-06",
+      "median": 27189,
+      "p10": 16023,
+      "p90": 41862
+     },
+     {
+      "date": "2026-12-07",
+      "median": 27141,
+      "p10": 15863,
+      "p90": 42139
+     }
+    ]
+   }
+  },
+  "c0cd4ad4": {
+   "port": 21,
+   "as_of": "2026-12-05",
+   "proposal": {
+    "action": "ask_human",
+    "reason": "Forecast p90 peaks at 1.37x the last-7-day average (15,322 reports on 2026-12-11 vs 11,212 average), which crosses the 1.25x escalation threshold, but the latest actual day is only 0.73x the average (8,167 on 2026-12-04, down from 12,884 on 2026-11-28) and per-source intensity is flat (ratio 1.04) with no source-count growth (0.97), so the level signal and the intensity signal disagree.",
+    "techniques": [
+     "T1110",
+     "T1110.003",
+     "T1595"
+    ],
+    "mitigations": [
+     "Multi-factor Authentication",
+     "Password Policies",
+     "Network Intrusion Prevention"
+    ],
+    "question": "The p90 forecast band (peak 15,322 on 2026-12-11, 1.37x the 11,212 last-7-day average) exceeds the 1.25x escalation threshold, but actuals are declining (latest day 8,167 = 0.73x average) and attack intensity is unchanged per source (4.6 vs 4.5, ratio 1.04) across a stable source count (2,418 vs 2,488, ratio 0.97), with top sources spread thinly across BG/RU/US (one IP each). Should we treat the elevated p90 band as a genuine bad-day risk warranting escalation (e.g., rate limiting FTP), or is it normal volume variance given the downward actual trend and flat per-source intensity?",
+    "confidence": "medium"
+   },
+   "verified": {
+    "T1110": "Brute Force",
+    "T1110.003": "Password Spraying",
+    "T1595": "Active Scanning"
+   },
+   "trace_id": "f6b24a18c5898c881e00f742e818b082",
+   "tokens": {
+    "input": 2472,
+    "output": 937
+   },
+   "forecast": {
+    "last_7_average": 11212,
+    "p90_peak_vs_last_7_average": 1.37,
+    "latest_actual_vs_last_7_average": 0.73,
+    "forecast_next_7": [
+     {
+      "date": "2026-12-05",
+      "median": 10608,
+      "p10": 6032,
+      "p90": 14816
+     },
+     {
+      "date": "2026-12-06",
+      "median": 10896,
+      "p10": 6247,
+      "p90": 15029
+     },
+     {
+      "date": "2026-12-07",
+      "median": 10929,
+      "p10": 6256,
+      "p90": 15100
+     },
+     {
+      "date": "2026-12-08",
+      "median": 11000,
+      "p10": 6298,
+      "p90": 15246
+     },
+     {
+      "date": "2026-12-09",
+      "median": 11080,
+      "p10": 6346,
+      "p90": 15265
+     },
+     {
+      "date": "2026-12-10",
+      "median": 11122,
+      "p10": 6425,
+      "p90": 15262
+     },
+     {
+      "date": "2026-12-11",
+      "median": 11121,
+      "p10": 6378,
+      "p90": 15322
+     }
+    ]
+   }
+  },
+  "d81bdcc1": {
+   "port": 23,
+   "as_of": "2026-09-08",
+   "proposal": {
+    "action": "ask_human",
+    "reason": "The forecast p90 peaks at 670,108 reports on 2026-09-14 (1.3x the 514,846 last-7-day average, only marginally above the 1.25x escalation threshold) while the latest actual day 2026-09-07 was 526,452 (1.02x, normal) and the intensity signal is mixed (per-source 7d/30d ratio 1.2x up but unique sources down to 0.78x), so the level signal and intensity signal disagree and the ratio sits right at the threshold.",
+    "techniques": [
+     "T1110",
+     "T1595",
+     "T1046"
+    ],
+    "mitigations": [
+     "Network Intrusion Prevention",
+     "Password Policies",
+     "Account Use Policies"
+    ],
+    "question": "Telnet (port 23) forecast p90 reaches 1.3x the last-7-day average (670,108 on 2026-09-14 vs 514,846 avg) \u2014 just over the 1.25x escalation threshold \u2014 but the most recent actual (2026-09-07: 526,452, 1.02x) is normal and per-source intensity is mixed (1.2x up, source count 0.78x down) with top sources spread thin across BG/RU/US (LL-INVESTMENT-LTD, HLL-AS, AS17378) and only shodan/webscanner labels. Should we raise the alert level now and pre-stage rate limiting on Telnet for the forecast bad days, or hold at current level until the next actual day confirms the elevated p90?",
+    "confidence": "medium"
+   },
+   "verified": {
+    "T1110": "Brute Force",
+    "T1595": "Active Scanning",
+    "T1046": "Network Service Discovery"
+   },
+   "trace_id": "1d907d05278f83daabfbc3ad70cdaa28",
+   "tokens": null,
+   "forecast": {
+    "last_7_average": 514846,
+    "p90_peak_vs_last_7_average": 1.3,
+    "latest_actual_vs_last_7_average": 1.02,
+    "forecast_next_7": [
+     {
+      "date": "2026-09-08",
+      "median": 506886,
+      "p10": 348451,
+      "p90": 641435
+     },
+     {
+      "date": "2026-09-09",
+      "median": 496480,
+      "p10": 329815,
+      "p90": 651646
+     },
+     {
+      "date": "2026-09-10",
+      "median": 490190,
+      "p10": 318554,
+      "p90": 654030
+     },
+     {
+      "date": "2026-09-11",
+      "median": 485927,
+      "p10": 310781,
+      "p90": 659108
+     },
+     {
+      "date": "2026-09-12",
+      "median": 481857,
+      "p10": 304592,
+      "p90": 661759
+     },
+     {
+      "date": "2026-09-13",
+      "median": 479570,
+      "p10": 298658,
+      "p90": 665650
+     },
+     {
+      "date": "2026-09-14",
+      "median": 476259,
+      "p10": 294518,
+      "p90": 670108
+     }
+    ]
+   }
+  }
+ },
+ "trace": {
+  "trace_id": "f4088ba154f51026f55b8f7324850fdd",
+  "spans": [
+   {
+    "id": "8292e2f76be5c554",
+    "parent": null,
+    "name": "ahead-of-the-attack",
+    "type": "AGENT",
+    "start": "2026-12-05T13:47:11.976Z",
+    "latency_s": 68.42,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "5317fd53a07c903e",
+    "parent": "8292e2f76be5c554",
+    "name": "agent:orchestrator",
+    "type": "AGENT",
+    "start": "2026-12-05T13:47:11.976Z",
+    "latency_s": 14.79,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "d4a5bc9547bc592f",
+    "parent": "8292e2f76be5c554",
+    "name": "agent:forecaster",
+    "type": "AGENT",
+    "start": "2026-12-05T13:47:26.771Z",
+    "latency_s": 4.07,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "d896f92c93c405a1",
+    "parent": "8292e2f76be5c554",
+    "name": "agent:context",
+    "type": "AGENT",
+    "start": "2026-12-05T13:47:30.843Z",
+    "latency_s": 1.16,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "213b462f7ce37785",
+    "parent": "8292e2f76be5c554",
+    "name": "decider-mistral-0",
+    "type": "GENERATION",
+    "start": "2026-12-05T13:47:32.007Z",
+    "latency_s": 32.78,
+    "tokens_in": 1502,
+    "tokens_out": 3299
+   },
+   {
+    "id": "e24c293ebb29283c",
+    "parent": "8292e2f76be5c554",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:04.786Z",
+    "latency_s": 0.08,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "9ab22e72eb4932bc",
+    "parent": "8292e2f76be5c554",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:04.867Z",
+    "latency_s": 0.02,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "20a0e4c5a6564cb0",
+    "parent": "8292e2f76be5c554",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:04.883Z",
+    "latency_s": 0.01,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "5f79268dbbf505fc",
+    "parent": "8292e2f76be5c554",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:04.889Z",
+    "latency_s": 0.02,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "9581959386eb11b8",
+    "parent": "8292e2f76be5c554",
+    "name": "decider-mistral-1",
+    "type": "GENERATION",
+    "start": "2026-12-05T13:48:04.910Z",
+    "latency_s": 15.14,
+    "tokens_in": 2309,
+    "tokens_out": 1667
+   },
+   {
+    "id": "b27f1ff8dc68d09f",
+    "parent": "8292e2f76be5c554",
+    "name": "guardrail",
+    "type": "GUARDRAIL",
+    "start": "2026-12-05T13:48:20.055Z",
+    "latency_s": 0.34,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "3b78fac816f3e163",
+    "parent": "b27f1ff8dc68d09f",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:20.055Z",
+    "latency_s": 0.11,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "424d66b2e40c318c",
+    "parent": "b27f1ff8dc68d09f",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:20.174Z",
+    "latency_s": 0.19,
+    "tokens_in": null,
+    "tokens_out": null
+   },
+   {
+    "id": "418696169eba56da",
+    "parent": "b27f1ff8dc68d09f",
+    "name": "mitre-mcp.get_technique_by_id",
+    "type": "TOOL",
+    "start": "2026-12-05T13:48:20.367Z",
+    "latency_s": 0.03,
+    "tokens_in": null,
+    "tokens_out": null
+   }
+  ]
+ }
+}

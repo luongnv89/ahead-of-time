@@ -1,6 +1,6 @@
 # Ahead of Time — Demo video script (short demo, ≤5:00 cap)
 
-Cap 300 s. Target runtime **4:30** (30 s buffer). Screen recording 1920×1080, 30 fps.
+Cap 300 s. Target runtime **4:35** (25 s buffer). Screen recording 1920×1080, 30 fps.
 
 **Canonical story spine** (used consistently across landing page, deck and video — every
 shot carries its phase tag):
@@ -83,14 +83,14 @@ VO: "The operator just clicks Run forecast for port 445 — SMB. Watch the pipel
 OVERLAY: live step labels are on-screen already; add caption chip `port 445 · propose ≈ 66 s · Mistral Large 4` and `Langfuse trace: every step, with tokens`.
 Phase chips: **2 FORECAST → 3 PRESCRIBE**.
 
-## S7 — Langfuse trace + forecast overlay · 01:55–02:22 (27 s)
+## S7 — Langfuse trace + forecast overlay · 01:55–02:27 (32 s)
 
-SCREEN: (a) run completes — click the "view Langfuse trace ↗" link that appears under the run result → Langfuse shows the run's trace: orchestrator span + child spans (forecaster / context / decider) with latency + token usage; (b) back to dashboard, scroll up to the history chart — the new forecast is overlaid: orange dashed expected line + shaded p10–p90 band; hover shows values.
-VO: "Every step is traced in Langfuse — plan, forecast, context, decision, with latency and tokens per span. And the forecast appears right on the operator's history chart: expected volume, with the ten-to-ninety band."
-OVERLAY: `Langfuse — trace per agent step · 2 evals scored` + `forecast overlay: p10–p90 band, hover for values`.
+SCREEN: (a) run completes — click the "view Langfuse trace ↗" link that appears under the run result → Langfuse shows the run's trace: orchestrator span + child spans (forecaster / context / decider) with latency + token usage → open the **Scores** tab: `action_justified` + `band_coverage` for this run (~5 s, drop first if over time) → brief pan back to the guided-run result, point at the **cost line** (~3 s, drop first if over time); (b) back to dashboard, scroll up to the history chart — the new forecast is overlaid: orange dashed expected line + shaded p10–p90 band; hover shows values.
+VO: "Every step is traced in Langfuse — plan, forecast, context, decision, with latency and tokens per span — and every run is scored and costed: the trace carries its eval scores, and the run result shows its cost per run. And the forecast appears right on the operator's history chart: expected volume, with the ten-to-ninety band."
+OVERLAY: `Langfuse — trace per agent step · 2 evals scored: action_justified + band_coverage` + `cost per run — guided-run result` + `forecast overlay: p10–p90 band, hover for values`.
 Phase chip: **2 FORECAST**.
 
-## S8 — Phase 3 PRESCRIBE · the live proposal · 02:22–02:50 (28 s)
+## S8 — Phase 3 PRESCRIBE · the live proposal · 02:27–02:55 (28 s)
 
 SCREEN: dashboard → **Proposals** tab → select **d9f0f797** (port 445, pending). Slow scroll through the detail: action, reason, techniques. Brief cut to ask_human proposal **c0cd4ad4** (port 21) question box — 2–3 s only.
 VO: "This is a live proposal from today: raise the alert level on port 445. The p90 peak hits 42 thousand on December the seventh — one-and-a-half times the weekly average, past our escalation threshold. Techniques: network service discovery, exploit of public-facing apps, brute force — each re-verified through the MITRE MCP server. And when signals disagree, the decider doesn't guess: it stops and asks — like this live question on port 21."
@@ -101,7 +101,7 @@ OVERLAY (data card):
 `stop-and-ask: first-class ask_human when signals disagree (live: c0cd4ad4, port 21)`
 Phase chip: **3 PRESCRIBE**.
 
-## S9 — Phase 6 LEARN (evidence) · honest backtests · 02:50–03:15 (25 s)
+## S9 — Phase 6 LEARN (evidence) · honest backtests · 02:55–03:20 (25 s)
 
 SCREEN: static data-card slide (three cards, appear one by one).
 VO: "We're honest about what works. Error plateaus around ninety days of history — more data stops helping. There's skill in the next one to three days, and none past day three — naive beats the short windows. Bigger model, barely better: we kept the 123-million-parameter one."
@@ -113,21 +113,21 @@ footer line: `tuned defaults: 90-day history · 3-day horizon · cross-port: 445
 `band coverage below nominal — reported, not hidden`
 Phase chip: **6 LEARN**.
 
-## S10 — Phase 4 HUMAN DECISION · approve at the gate · 03:15–03:40 (25 s)
+## S10 — Phase 4 HUMAN DECISION · approve at the gate · 03:20–03:45 (25 s)
 
 SCREEN: dashboard → Proposals → d9f0f797. Type the **operator name** in the operator-name field, click **Approve** → the decision run steps light up: `Human decision received → Recorded through the CLI (TTY gate) → Dry-run execution → Langfuse trace updated`. Show the CLI confirmation text echoed in the run output.
 VO: "The human gate. The operator types their name and approves — the decision is recorded through the CLI's TTY confirmation, never written by the server. The decision, with its trace, lands in the audit log."
 OVERLAY: `decision steps: gate → record (CLI TTY gate) → execute (dry run) → Langfuse trace` + `aot.events — append-only audit`
 Phase chip: **4 HUMAN DECISION**.
 
-## S11 — Phase 5 EXECUTE · dry run + score · 03:40–03:58 (18 s)
+## S11 — Phase 5 EXECUTE · dry run + score · 03:45–04:03 (18 s)
 
 SCREEN: ClickHouse console: `SELECT id, ts, event FROM aot.events ORDER BY ts DESC LIMIT 10;` — the approval/execution events visible at the top; brief cut to the Langfuse trace for the decision.
 VO: "Execution is a dry run — nothing touches the real world unsupervised. Every event is in the audit table, and once real data arrives, the score step checks whether the action was justified."
 OVERLAY: `execute = dry run only · score = Langfuse (action_justified, band_coverage)`
 Phase chip: **5 EXECUTE**.
 
-## S12 — Phase 6 LEARN · future work: the feedback loop · 03:58–04:18 (20 s)
+## S12 — Phase 6 LEARN · future work: the feedback loop · 04:03–04:23 (20 s)
 
 SCREEN: full-screen `video/diagrams.html` again — Diagram 1 with the ⑥ Learn subgraph highlighted
 (dashed feedback-loop node), optionally cut to Diagram 2 (proposal-lifecycle sequenceDiagram:
@@ -137,7 +137,7 @@ OVERLAY: badge `FUTURE WORK — not built` + text:
 `score (Langfuse) + aot.events → gap(real event, forecast) × operator decision → tune Timestral params + escalation threshold`
 Phase chip: **6 LEARN**.
 
-## S13 — Close · 04:18–04:30 (12 s)
+## S13 — Close · 04:23–04:35 (12 s)
 
 SCREEN: landing page https://luongnv.com/ahead-of-time/ full screen (it carries the required-stack labels), hold; end card with repo.
 VO: "Built today at the Ahead of Time hackathon in Paris — Mistral, ClickHouse, Langfuse. Open-sourced under Apache-2.0. Thank you."
@@ -145,7 +145,7 @@ OVERLAY: `luongnv.com/ahead-of-time · github.com/luongnv89/ahead-of-time · Apa
 
 ---
 
-**Runtime check:** 8+12+22+13+17+43+27+28+25+25+18+20+12 = **270 s = 4:30** (30 s under cap).
+**Runtime check:** 8+12+22+13+17+43+32+28+25+25+18+20+12 = **275 s = 4:35** (25 s under cap; S7 carries two extra "drop first if over time" beats — the scored-evaluation Scores tab + cost line — without them the plan returns to 270 s).
 
 Notes:
 - Required-stack visibility is graded: Timestral (S4, S6, S7), Mistral Large 4 (S6, S8),
