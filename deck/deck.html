@@ -28,6 +28,17 @@
     font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; margin: 0; }
   .arch b { color: var(--fg); }
   .arch .a { color: var(--accent); }
+  /* Benchmark tables (offline, no images) */
+  .bmtabs { display: flex; gap: 3vw; align-items: flex-start; }
+  .bmtab { flex: 1; }
+  .bmtab h3 { font-size: clamp(18px, 1.8vw, 26px); color: var(--fg); margin: 0 0 1.2vh; }
+  table.bm { border-collapse: collapse; width: 100%; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(14px, 1.5vw, 22px); }
+  table.bm th { color: var(--accent); text-align: right; padding: 0.4vh 0.8vw; border-bottom: 1px solid #334155; font-weight: 600; }
+  table.bm td { color: var(--muted); text-align: right; padding: 0.4vh 0.8vw; border-bottom: 1px solid #1e293b; }
+  table.bm td:first-child, table.bm th:first-child { text-align: left; }
+  table.bm tr.win td { color: var(--fg); background: #1e293b; }
+  table.bm tr.win td:first-child::before { content: "★ "; color: var(--accent); }
   @media print {
     @page { size: 13.333in 7.5in; margin: 0; }
     .slide { display: flex !important; width: 13.333in; height: 7.5in; overflow: hidden; page-break-after: always; break-after: page; }
@@ -84,6 +95,33 @@ over SQL    geo/ASN      <span class="a">ask_human</span></pre>
 </section>
 
 <section class="slide">
+  <h2>We benchmarked the config — and picked where the model has skill</h2>
+  <div class="bmtabs">
+    <div class="bmtab">
+      <h3>History window (port 23, 7-day horizon)</h3>
+      <table class="bm">
+        <tr><th>window</th><th>MAE</th><th>MAPE</th></tr>
+        <tr><td>7 days</td><td>587,316</td><td>64.1%</td></tr>
+        <tr><td>30 days</td><td>456,511</td><td>46.6%</td></tr>
+        <tr class="win"><td>90 days</td><td>405,596</td><td>39.9%</td></tr>
+        <tr><td>full (1,435d)</td><td>397,003</td><td>36.3%</td></tr>
+      </table>
+    </div>
+    <div class="bmtab">
+      <h3>Horizon (port 23, full history)</h3>
+      <table class="bm">
+        <tr><th>horizon</th><th>MAE</th><th>MAPE</th></tr>
+        <tr><td>1 day</td><td>281,668</td><td>30.5%</td></tr>
+        <tr class="win"><td>3 days</td><td>353,123</td><td>35.9%</td></tr>
+        <tr><td>7 days</td><td>397,003</td><td>36.3%</td></tr>
+      </table>
+    </div>
+  </div>
+  <p style="margin-top:2vh">Default config: <span class="accent">90-day history, 3-day horizon</span> — 7 days of history scores within 2% of a naive baseline; days 4–7 of a 7-day forecast have no skill (MAE plateaus after day 3). Reproducible: <span class="accent">scripts/experiment_*.py</span></p>
+  <aside class="notes">Two experiments, both reproducible from the repo. History window: 30 as-of dates, port 23, 7-day horizon — error drops steeply from 7d to ~90d then flattens; full history beats 90d by &lt;1% MAE but costs 16x the input. Horizon: per-day MAE of the 7-day forecast shows day 1 = 309k, day 3 = 429k, days 4–7 all ~400–430k — the model is estimating level, not predicting, past day 3. So the honest default is 3-day horizon: quote precision only where the model has signal. Band coverage stays ~76% either way.</aside>
+</section>
+
+<section class="slide">
   <h2>The decision comes with its range — and a human says yes</h2>
   <p>Every prescription carries its uncertainty; approve requires a typed confirmation; execute is dry-run only. Nothing touches the real world unsupervised.</p>
   <aside class="notes">Decision + impact: the decider's output is a prescription an operator can act on, with the forecast band shown next to it. Human gate: `approve &lt;id&gt;` must be retyped at a TTY; if the decider asked, `answer &lt;id&gt;` records the operator's reply; execute is dry-run only. Scored live eval (Nov 5–19): 2/3 justified with Langfuse scores; Nov 5 raise_alert_level caught the elevated week (peak 846k vs 643k); Nov 19 asking was correct (week stayed normal).</aside>
@@ -92,7 +130,7 @@ over SQL    geo/ASN      <span class="a">ask_human</span></pre>
 <section class="slide">
   <h2>Built today, open-sourced tonight — Apache-2.0</h2>
   <p>Timestral forecasts · Mistral Large 4 decides · ClickHouse stores it all · Langfuse traces it. Repo: github.com/luongnv89/ahead-of-time</p>
-  <aside class="notes">Sponsor tech in the demo path: Timestral makes every forecast; Mistral Large 4 runs the orchestrator and decider; ClickHouse holds raw data, intel and forecasts; Langfuse carries every trace. Upfront: everything was built during today's event. Next step for production: move from embedded ClickHouse (chdb) to ClickHouse Cloud. Repo is OSS-ready, Apache-2.0. Ask: try it — clone, load, `propose --port 23`.</aside>
+  <aside class="notes">Sponsor tech in the demo path: Timestral makes every forecast; Mistral Large 4 runs the orchestrator and decider; ClickHouse Cloud holds raw data, intel and forecasts; Langfuse carries every trace. Upfront: everything was built during today's event. Next step for production: add auth and real firewall execution behind the approval gate. Repo is OSS-ready, Apache-2.0. Ask: try it — clone, load, `propose --port 23`.</aside>
 </section>
 
 <div class="counter" id="counter"></div>

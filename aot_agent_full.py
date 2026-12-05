@@ -158,7 +158,72 @@ OFFLINE_TECHNIQUES_DEFAULT = ["T1595.001", "T1110"]   # scanning / brute-force f
 
 
 # ---------------- ClickHouse ----------------
+# Data layer: ClickHouse Cloud when CLICKHOUSE_HOST is set, else local chdb (offline dev).
+# Every read/write in this file goes through db()/rows(), so switching backends is one place.
+_cloud_client = None
+
+
+def _cloud():
+    """Lazy ClickHouse Cloud client, or None when Cloud is not configured."""
+    global _cloud_client
+    if _cloud_client is None:
+        host = os.environ.get("CLICKHOUSE_HOST", "").strip()
+        if not host:
+            return None
+        import clickhouse_connect
+        _cloud_client = clickhouse_connect.get_client(
+            host=host.replace("https://", "").replace("http://", "").split(":")[0],
+            port=int(os.environ.get("CLICKHOUSE_PORT", "8443")),
+            username=os.environ.get("CLICKHOUSE_USER", "default"),
+            password=os.environ.get("CLICKHOUSE_PASSWORD", ""),
+            secure=os.environ.get("CLICKHOUSE_SECURE", "1") != "0",
+            database=os.environ.get("CLICKHOUSE_DB", "aot"),
+        )
+    return _cloud_client
+
+
+class _BytesResult:
+    """Minimal chdb-result stand-in: .bytes() only."""
+
+    def __init__(self, data):
+        self._data = data
+
+    def bytes(self):
+        return self._data
+
+
+class _CloudSession:
+    """chdb-compatible shim over clickhouse-connect: query(sql, fmt) -> object with .bytes()."""
+
+    def query(self, sql, fmt="JSONEachRow"):
+        c = _cloud()
+        stripped = sql.strip()
+        if stripped.upper().startswith(("INSERT", "CREATE", "OPTIMIZE", "ALTER")):
+            c.command(stripped)
+            return _BytesResult(b"")
+        qr = c.query(stripped)
+        cols = qr.column_names
+        recs = []
+        import datetime as _dt
+        for row in qr.result_rows:
+            rec = {}
+            for k, v in zip(cols, row):
+                rec[k] = v.isoformat() if isinstance(v, (_dt.datetime, _dt.date)) else v
+            recs.append(rec)
+        if fmt == "PrettyCompactMonoBlock":
+            # Simple table rendering for the `log` command.
+            if not recs:
+                return _BytesResult(b"(empty)")
+            widths = {k: max(len(k), *(len(str(r.get(k, ""))) for r in recs)) for k in cols}
+            head = "  ".join(k.ljust(widths[k]) for k in cols)
+            body = "\n".join("  ".join(str(r.get(k, "")).ljust(widths[k]) for k in cols) for r in recs)
+            return _BytesResult((head + "\n" + body).encode())
+        return _BytesResult(("\n".join(json.dumps(r) for r in recs)).encode())
+
+
 def db():
+    if _cloud():
+        return _CloudSession()
     return chs.Session(DB)
 
 
@@ -214,7 +279,7 @@ def cmd_load(_):
         s.query(f"""INSERT INTO aot.attacks SELECT {p}, toDate(date), records, targets, sources
                     FROM file('{path}', CSVWithNames)""")
     s.query("OPTIMIZE TABLE aot.attacks FINAL")
-    print(s.query("SELECT port, count() AS days, min(date) AS first, max(date) AS last FROM aot.attacks GROUP BY port ORDER BY port", "PrettyCompactMonoBlock"))
+    print(s.query("SELECT port, count() AS days, min(date) AS first, max(date) AS last FROM aot.attacks GROUP BY port ORDER BY port", "PrettyCompactMonoBlock").bytes().decode())
 
 
 # ---------------- Timestral (FORECASTER agent's engine) ----------------
@@ -854,7 +919,7 @@ def cmd_eval(a):
 
 
 def cmd_log(_):
-    print(db().query("SELECT id, ts, event, actor FROM aot.events ORDER BY ts", "PrettyCompactMonoBlock"))
+    print(db().query("SELECT id, ts, event, actor FROM aot.events ORDER BY ts", "PrettyCompactMonoBlock").bytes().decode())
 
 
 if __name__ == "__main__":

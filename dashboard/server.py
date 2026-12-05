@@ -43,16 +43,35 @@ SETTINGS_FILE = REPO / "aot_settings.json"
 PY = sys.executable
 PAGE = (HERE / "index.html").read_bytes()
 
+
+def _load_env_file():
+    """Minimal .env loader (KEY=*** into os.environ; shell vars win)."""
+    for path in (REPO / ".env", Path.cwd() / ".env"):
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.removeprefix("export ").split("=", 1)
+            key, val = key.strip(), val.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in "'\"":
+                val = val[1:-1]
+            os.environ.setdefault(key, val)
+
+
+_load_env_file()
+
 ID_RE = re.compile(r"^[0-9a-f]{6,12}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
 
 # ------------------------------------------------------------- settings layer
 DEFAULT_SETTINGS = {
-    "history_days": 7,          # how much history the forecaster sees
-    "horizon_days": 7,          # prediction_length (AOT_HORIZON)
+    "history_days": 90,         # benchmarked: error plateaus at ~90d, full history adds <1% (scripts/experiment_history_window.py)
+    "horizon_days": 3,          # benchmarked: days 4-7 have no skill, MAE plateaus after day 3 (scripts/experiment_horizon.py)
     "schedule": "live",         # live | every5 | every10 | manual
     "port": 23,                 # default port for 'run forecast now'
-    "langfuse_url": "https://cloud.langfuse.com/project/7ee8d709-9ee2-4309-b4df-03f3f1597812",
+    "langfuse_url": "https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj",
     "clickhouse_url": "https://clickhouse.cloud/",
 }
 ALLOWED = {
@@ -102,7 +121,42 @@ def settings_env(s: dict) -> dict:
 
 
 # ---------------------------------------------------------------- data layer
+# Reads go to ClickHouse Cloud when CLICKHOUSE_HOST is set; local chdb is the
+# offline fallback. Same SQL either way, so the dashboard and the agent agree.
+_cloud_client = None
+
+
+def _cloud():
+    global _cloud_client
+    if _cloud_client is None:
+        host = os.environ.get("CLICKHOUSE_HOST", "").strip()
+        if not host:
+            return None
+        import clickhouse_connect
+        _cloud_client = clickhouse_connect.get_client(
+            host=host.replace("https://", "").replace("http://", "").split(":")[0],
+            port=int(os.environ.get("CLICKHOUSE_PORT", "8443")),
+            username=os.environ.get("CLICKHOUSE_USER", "default"),
+            password=os.environ.get("CLICKHOUSE_PASSWORD", ""),
+            secure=os.environ.get("CLICKHOUSE_SECURE", "1") != "0",
+            database=os.environ.get("CLICKHOUSE_DB", "aot"),
+        )
+    return _cloud_client
+
+
+def _jsonable(v):
+    """Cloud returns datetime/date objects; chdb returned strings. Normalize both."""
+    import datetime as _dt
+    if isinstance(v, (_dt.datetime, _dt.date)):
+        return v.isoformat()
+    return v
+
+
 def query(sql: str) -> list[dict]:
+    c = _cloud()
+    if c is not None:
+        qr = c.query(sql)
+        return [{k: _jsonable(v) for k, v in zip(qr.column_names, row)} for row in qr.result_rows]
     from chdb import session as chs
 
     s = chs.Session(str(CHDB))
@@ -478,8 +532,8 @@ def main():
     port = 8000
     if "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
-    if not CHDB.exists():
-        sys.exit(f"missing {CHDB} — run '../.venv/bin/python aot_agent_full.py load' first")
+    if not os.environ.get("CLICKHOUSE_HOST") and not CHDB.exists():
+        sys.exit(f"missing {CHDB} and no CLICKHOUSE_HOST — run '../.venv/bin/python aot_agent_full.py load' first")
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"Ahead of Time dashboard: http://127.0.0.1:{port}   (ctrl-c to stop)")
     srv.serve_forever()
