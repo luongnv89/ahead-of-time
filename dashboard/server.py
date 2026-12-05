@@ -372,7 +372,7 @@ def _run_new(kind: str, label: str, steps: list) -> dict:
         "id": rid, "kind": kind, "label": label,
         "steps": [{"key": k, "label": s, "state": "waiting", "detail": ""} for k, s in steps],
         "state": "running", "started": time.time(), "ended": None,
-        "result": None, "output": "", "proposal_id": None, "trace_id": None,
+        "result": None, "output": "", "proposal_id": None, "trace_id": None, "tokens": None,
     }
     with RUNS_LOCK:
         RUNS[rid] = run
@@ -416,11 +416,24 @@ def _run_forecast_bg(rid: str, port: int):
                       "" if ok else "pipeline error — see output")
         _step(run, "gate", "done" if ok else "failed",
               f"proposal {pid} awaiting decision" if ok and pid else "")
+        # cost: prefer the CLI's own JSON ("tokens" field), fall back to the printed cost line
+        tokens = None
+        try:
+            j = json.loads(text)
+            tokens = j.get("tokens")
+        except (ValueError, TypeError, AttributeError):
+            pass
+        if not tokens:
+            m = re.search(r"cost:\s*([\d,]+)\s*in\s*/\s*([\d,]+)\s*out tokens", text)
+            if m:
+                tokens = {"input": int(m.group(1).replace(",", "")),
+                          "output": int(m.group(2).replace(",", ""))}
         run["state"] = "done" if ok else "error"
         run["output"] = text
         run["proposal_id"] = pid
         run["trace_id"] = trace
-        run["result"] = {"ok": ok, "proposal_id": pid, "trace_id": trace}
+        run["tokens"] = tokens
+        run["result"] = {"ok": ok, "proposal_id": pid, "trace_id": trace, "tokens": tokens}
     except Exception as e:  # noqa: BLE001
         run["state"] = "error"
         run["output"] = f"{type(e).__name__}: {e}"

@@ -535,6 +535,17 @@ def reset_tokens():
     _TOKENS["input"] = _TOKENS["output"] = 0
 
 
+def cost_line(llm_name):
+    """Per-run cost line — hackathon ground rule: cost per run must be visible.
+
+    Tokens only, no dollar estimate: the repo carries no documented model
+    pricing (landing.html marks €/run as "proof needed — from Mistral Large 4
+    prices set in Langfuse"), so we print tokens rather than invent a price.
+    """
+    return (f"cost: {_TOKENS['input']:,} in / {_TOKENS['output']:,} out tokens "
+            f"({llm_name})")
+
+
 def text_of(content):
     if isinstance(content, str):
         return content
@@ -593,6 +604,10 @@ async def orchestrator_plan(lf, port, as_of, offline):
                               {"role": "user", "content": f"Service: {PORTS.get(port, port)} (port {port}). Date: {as_of}."}])
                 raw = text_of(res.choices[0].message.content)
             plan = parse_json(raw)
+            u = getattr(res, "usage", None)
+            if u is not None:  # orchestrator call counts toward per-run cost
+                _TOKENS["input"] += getattr(u, "prompt_tokens", 0) or getattr(u, "input_tokens", 0) or 0
+                _TOKENS["output"] += getattr(u, "completion_tokens", 0) or getattr(u, "output_tokens", 0) or 0
             ag.update(output=plan)
             return plan
         except Exception as e:
@@ -613,6 +628,9 @@ async def decide_mistral(lf, s, fc, ctx, model):
             msg = res.choices[0].message
             g.update(output=msg.model_dump() if hasattr(msg, "model_dump") else str(msg),
                      usage_details={"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens})
+            # count every call (tool-use steps included) so _TOKENS = full-run cost
+            _TOKENS["input"] += res.usage.prompt_tokens
+            _TOKENS["output"] += res.usage.completion_tokens
         if msg.tool_calls:
             messages.append({"role": "assistant", "content": text_of(msg.content), "tool_calls": [
                 {"id": tc.id, "type": "function", "function": {"name": tc.function.name, "arguments":
@@ -624,8 +642,6 @@ async def decide_mistral(lf, s, fc, ctx, model):
                 out = await run_tool(lf, s, tc.function.name, args)
                 messages.append({"role": "tool", "name": tc.function.name, "tool_call_id": tc.id, "content": out})
             continue
-        _TOKENS["input"] += res.usage.prompt_tokens
-        _TOKENS["output"] += res.usage.completion_tokens
         return parse_json(text_of(msg.content))
     raise RuntimeError("agent gave no final answer in 6 steps")
 
@@ -646,6 +662,9 @@ async def decide_anthropic(lf, s, fc, ctx, model):
                 model=model, max_tokens=16000, system=SYSTEM, messages=messages, tools=tools,
                 output_config={"effort": os.environ.get("ANTHROPIC_EFFORT", "high")}, **extra)
             g.update(output=res.model_dump(), usage_details={"input": res.usage.input_tokens, "output": res.usage.output_tokens})
+            # count every call (tool-use steps included) so _TOKENS = full-run cost
+            _TOKENS["input"] += res.usage.input_tokens
+            _TOKENS["output"] += res.usage.output_tokens
         if res.stop_reason == "refusal":
             raise RuntimeError(f"model refused (category {getattr(res.stop_details, 'category', None)})")
         if res.stop_reason == "tool_use":
@@ -657,8 +676,6 @@ async def decide_anthropic(lf, s, fc, ctx, model):
             continue
         if res.stop_reason == "max_tokens":
             raise RuntimeError("answer cut off at max_tokens")
-        _TOKENS["input"] += res.usage.input_tokens
-        _TOKENS["output"] += res.usage.output_tokens
         return parse_json("".join(b.text for b in res.content if b.type == "text"))
     raise RuntimeError("agent gave no final answer in 6 steps")
 
@@ -765,6 +782,8 @@ def cmd_propose(a):
     outs = []
     for p in ports:
         out = asyncio.run(run_once(lf, p, a.as_of or str(date.today()), a.offline, "live", llm))
+        # per-run cost, orchestrator + all agents (full-run tokens live in out["tokens"])
+        print(cost_line(llm_name=out["llm"]), flush=True)
         outs.append(out)
     if lf:
         lf.flush()

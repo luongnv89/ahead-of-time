@@ -190,6 +190,7 @@ textarea:focus,input:focus{border-color:var(--gray)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
 #fresult{margin-top:12px;font:12.5px var(--mono)}
 #fresult .ok{color:var(--green)} #fresult .err{color:var(--danger)}
+#fresult .cost{color:#D1D5DB}
 #fresult a{color:var(--info);text-decoration:none} #fresult a:hover{text-decoration:underline}
 #fresult pre{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px;margin-top:8px;max-height:180px;overflow:auto;white-space:pre-wrap;color:#D1D5DB;font-size:11px}
 /* forecast overlay legend on the story chart */
@@ -530,6 +531,7 @@ async function select(id){
       <span class="port">:${esc(prop.port??p.port??"?")}</span>
     </div>
     <div class="dsub">as of ${esc(f.as_of||p.as_of||"?")} · model ${esc(f.model||"?")} · confidence ${esc(prop.confidence||"?")} · trace ${esc(p.trace_id||"—")}</div>
+    ${p.tokens&&(p.tokens.input||p.tokens.output)?`<div class="meta">cost: ${p.tokens.input>=1000?(Math.round(p.tokens.input/100)/10)+"k":p.tokens.input} in / ${p.tokens.output>=1000?(Math.round(p.tokens.output/100)/10)+"k":p.tokens.output} out tokens</div>`:""}
     ${prop.question?`<div class="qbox"><div class="qh">Agent is asking — answer required</div>${esc(prop.question)}</div>`:""}
     <div class="dsec">Reason</div><p class="reasonfull">${esc(prop.reason||"—")}</p>
     ${(prop.techniques||[]).length?`<div class="tags">${prop.techniques.map(t=>`<span class="tag">${esc(t)}${p.verified&&p.verified[t]?" — "+esc(p.verified[t]):""}</span>`).join("")}
@@ -949,6 +951,12 @@ function renderSteps(run){
 function renderFlowResult(run){
   const el = document.getElementById("fresult");
   if(run.state === "running"){ el.innerHTML = ""; return; }
+  // per-run cost (hackathon ground rule: cost per run must be visible)
+  const tok = run.tokens || (run.result && run.result.tokens);
+  const kfmt = n => n>=1000 ? (Math.round(n/100)/10)+"k" : String(n);
+  let costHtml = "";
+  if(tok && (tok.input||tok.output))
+    costHtml = `<span class="cost">cost: ${kfmt(tok.input)} in / ${kfmt(tok.output)} out tokens</span>`;
   let html = "";
   if(run.state === "done" && run.kind === "forecast"){
     html += `<span class="ok">✓ Forecast pipeline complete.</span> `;
@@ -960,6 +968,7 @@ function renderFlowResult(run){
   } else {
     html += `<span class="err">✗ Run failed</span>`;
   }
+  if(costHtml) html += `<br/>${costHtml}`;
   if(run.output) html += `<pre>${run.output.slice(-2500)}</pre>`;
   el.innerHTML = html;
   const gp = document.getElementById("go-proposals");
