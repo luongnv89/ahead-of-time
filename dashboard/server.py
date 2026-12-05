@@ -30,9 +30,12 @@ import pty
 import re
 import subprocess
 import sys
+import threading
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -318,6 +321,154 @@ def fcscatter() -> list[dict]:
     return [{"as_of": r["as_of"], "port": int(r["port"]), "ratio": float(r["ratio"] or 0)} for r in rows]
 
 
+def port_series(port: int, days: int = 120) -> list[dict]:
+    """Daily records for one port — history for the forecast overlay chart."""
+    rows = query(
+        f"SELECT toString(date) AS date, records FROM aot.attacks "
+        f"WHERE port = {int(port)} ORDER BY date DESC LIMIT {int(days)}"
+    )
+    rows.reverse()
+    return rows
+
+
+def latest_forecast(port: int) -> dict | None:
+    """Most recent logged forecast for a port (aot.forecasts)."""
+    rows = query(
+        f"SELECT id, toString(as_of) AS as_of, created_at, model, horizon, "
+        f"last_7_average, p90_peak, p90_peak_ratio, days "
+        f"FROM aot.forecasts WHERE port = {int(port)} "
+        f"ORDER BY as_of DESC, created_at DESC LIMIT 1"
+    )
+    return rows[0] if rows else None
+
+
+# ------------------------------------------------------------ async run layer
+# Guided operator flow: POST /api/run/forecast and /api/run/decision start a
+# background thread; the frontend polls GET /api/run/<id> for step progress.
+# Steps mirror the agent pipeline so the dataflow panel can light up in sync.
+RUN_STEPS_FORECAST = [
+    ("read", "Read history from ClickHouse"),
+    ("plan", "Orchestrator plans the run"),
+    ("forecast", "Forecaster runs Timestral"),
+    ("log", "Forecast logged to aot.forecasts"),
+    ("context", "Context agent: ATT&CK + intel"),
+    ("decide", "Decider prescribes an action"),
+    ("gate", "Human gate — proposal pending"),
+]
+RUN_STEPS_DECISION = [
+    ("gate", "Human decision received"),
+    ("record", "Recorded through the CLI (TTY gate)"),
+    ("execute", "Dry-run execution"),
+    ("trace", "Langfuse trace updated"),
+]
+
+RUNS: dict[str, dict] = {}
+RUNS_LOCK = threading.Lock()
+
+
+def _run_new(kind: str, label: str, steps: list) -> dict:
+    rid = uuid.uuid4().hex[:10]
+    run = {
+        "id": rid, "kind": kind, "label": label,
+        "steps": [{"key": k, "label": s, "state": "waiting", "detail": ""} for k, s in steps],
+        "state": "running", "started": time.time(), "ended": None,
+        "result": None, "output": "", "proposal_id": None, "trace_id": None,
+    }
+    with RUNS_LOCK:
+        RUNS[rid] = run
+        # keep the registry small
+        if len(RUNS) > 50:
+            for k in sorted(RUNS)[: len(RUNS) - 50]:
+                RUNS.pop(k, None)
+    return run
+
+
+def _step(run: dict, key: str, state: str, detail: str = ""):
+    for s in run["steps"]:
+        if s["key"] == key:
+            s["state"] = state
+            if detail:
+                s["detail"] = detail
+            return
+
+
+def _run_forecast_bg(rid: str, port: int):
+    run = RUNS[rid]
+    try:
+        _step(run, "read", "active")
+        _step(run, "plan", "waiting")
+        out = run_cli(["propose", "--port", str(port)], timeout=240)
+        # The CLI runs the whole pipeline in one shot; on success we mark every
+        # pipeline step done and extract the proposal id + trace id from output.
+        text = out.get("output", "")
+        pid = None
+        m = re.search(r"\b([0-9a-f]{8})\b", text)
+        if m:
+            pid = m.group(1)
+        trace = None
+        m = re.search(r"trace[_ ]?id[\":\s]+([0-9a-f]{16,32})", text, re.I)
+        if m:
+            trace = m.group(1)
+        ok = out.get("ok", False)
+        for s in run["steps"]:
+            if s["key"] in ("read", "plan", "forecast", "log", "context", "decide"):
+                _step(run, s["key"], "done" if ok else "failed",
+                      "" if ok else "pipeline error — see output")
+        _step(run, "gate", "done" if ok else "failed",
+              f"proposal {pid} awaiting decision" if ok and pid else "")
+        run["state"] = "done" if ok else "error"
+        run["output"] = text
+        run["proposal_id"] = pid
+        run["trace_id"] = trace
+        run["result"] = {"ok": ok, "proposal_id": pid, "trace_id": trace}
+    except Exception as e:  # noqa: BLE001
+        run["state"] = "error"
+        run["output"] = f"{type(e).__name__}: {e}"
+        run["result"] = {"ok": False, "error": str(e)}
+    finally:
+        run["ended"] = time.time()
+
+
+def _run_decision_bg(rid: str, verb: str, id_: str, name: str):
+    run = RUNS[rid]
+    try:
+        _step(run, "gate", "done", f"{verb} by {name}")
+        _step(run, "record", "active")
+        cmd = [verb, id_, "--by", name]
+        out = run_cli(cmd, timeout=120, feed=f"{verb} {id_}")
+        ok = out.get("ok", False)
+        text = out.get("output", "")
+        _step(run, "record", "done" if ok else "failed",
+              "" if ok else text[-200:])
+        # execute a dry run right after approval (approve path only)
+        if ok and verb == "approve":
+            _step(run, "execute", "active")
+            out2 = run_cli(["execute", id_], timeout=120)
+            ok2 = out2.get("ok", False)
+            _step(run, "execute", "done" if ok2 else "failed",
+                  out2.get("output", "")[-200:])
+            run["output"] = text + "\n--- execute ---\n" + out2.get("output", "")
+        else:
+            _step(run, "execute", "skipped" if verb != "approve" else "failed", "")
+        # trace link: look up the proposal's trace_id from the events table
+        try:
+            det = proposal_detail(id_)
+            if isinstance(det, dict):
+                run["trace_id"] = det.get("trace_id") or (det.get("payload") or {}).get("trace_id")
+        except Exception:
+            pass
+        _step(run, "trace", "done" if run["trace_id"] else "skipped",
+              run["trace_id"] or "")
+        run["state"] = "done" if ok else "error"
+        run["result"] = {"ok": ok, "proposal_id": id_, "trace_id": run["trace_id"]}
+    except Exception as e:  # noqa: BLE001
+        run["state"] = "error"
+        run["output"] = f"{type(e).__name__}: {e}"
+        run["result"] = {"ok": False, "error": str(e)}
+    finally:
+        run["ended"] = time.time()
+
+
 # ------------------------------------------------------------ action runner
 def run_cli(args: list[str], timeout: int = 90, feed: str | None = None) -> dict:
     """Run the agent CLI. feed=text writes into a PTY (for the typed
@@ -453,7 +604,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, fpath.read_bytes(), ctype)
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         try:
             if path == "/":
                 self._send(200, PAGE, "text/html; charset=utf-8")
@@ -482,8 +634,27 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(ports30())
             elif path == "/api/fcscatter":
                 self._json(fcscatter())
+            elif path == "/api/portseries":
+                qs = parse_qs(parsed.query)
+                try:
+                    port = int(qs.get("port", ["23"])[0])
+                    days = min(int(qs.get("days", ["120"])[0]), 365)
+                except ValueError:
+                    self._json({"error": "bad port/days"}, 400)
+                    return
+                fc = latest_forecast(port)
+                self._json({"series": port_series(port, days),
+                            "forecast": _jsonable(fc) if fc else None})
             elif path == "/api/settings":
                 self._json(load_settings())
+            elif path.startswith("/api/run/"):
+                rid = path.rsplit("/", 1)[1]
+                with RUNS_LOCK:
+                    run = RUNS.get(rid)
+                if not run:
+                    self._json({"error": "unknown run"}, 404)
+                    return
+                self._json(run)
             else:
                 self._json({"error": "not found"}, 404)
         except Exception as e:  # noqa: BLE001
@@ -491,7 +662,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path not in ("/api/chat", "/api/settings", "/api/forecast/run"):
+        if path not in ("/api/chat", "/api/settings", "/api/forecast/run",
+                        "/api/run/forecast", "/api/run/decision"):
             self._json({"error": "not found"}, 404)
             return
         try:
@@ -505,6 +677,29 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(save_settings(body if isinstance(body, dict) else {}))
             except ValueError as e:
                 self._json({"error": str(e)}, 400)
+            return
+        if path == "/api/run/forecast":
+            try:
+                port = int(body.get("port") or load_settings().get("port", 23))
+            except (ValueError, TypeError):
+                self._json({"error": "bad port"}, 400)
+                return
+            run = _run_new("forecast", f"forecast :{port}", RUN_STEPS_FORECAST)
+            threading.Thread(target=_run_forecast_bg, args=(run["id"], port),
+                             daemon=True).start()
+            self._json(run)
+            return
+        if path == "/api/run/decision":
+            verb = str(body.get("verb", "")).lower()
+            id_ = str(body.get("id", ""))
+            name = str(body.get("name", ""))
+            if verb not in ("approve", "reject") or not ID_RE.match(id_) or not NAME_RE.match(name):
+                self._json({"error": "need verb approve|reject, valid id and name"}, 400)
+                return
+            run = _run_new("decision", f"{verb} {id_}", RUN_STEPS_DECISION)
+            threading.Thread(target=_run_decision_bg, args=(run["id"], verb, id_, name),
+                             daemon=True).start()
+            self._json(run)
             return
         if path == "/api/forecast/run":
             try:

@@ -160,6 +160,42 @@ textarea:focus,input:focus{border-color:var(--gray)}
 .edge{stroke:var(--line2);stroke-width:1.4;fill:none}
 .edge.hot{stroke:var(--green);stroke-dasharray:5 4}
 
+/* ---- guided flow panel ---- */
+.flowbar{display:flex;gap:10px;align-items:center;margin:6px 0 14px;flex-wrap:wrap}
+.flowbar button{font:600 12.5px var(--sans);padding:7px 16px;border-radius:4px;cursor:pointer;border:1px solid var(--white);background:var(--white);color:var(--black)}
+.flowbar button.primary:hover{background:var(--green);border-color:var(--green)}
+.flowbar button:disabled{opacity:.4;cursor:not-allowed}
+.dataflow{display:flex;gap:0;align-items:stretch;margin:10px 0 16px;overflow-x:auto;padding-bottom:4px}
+.dfnode{flex:1;min-width:96px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);padding:8px 10px;text-align:center;position:relative}
+.dfnode .dn{font:600 11px var(--mono);color:var(--gray)}
+.dfnode .ds{font:9.5px var(--mono);color:#4B5563;margin-top:2px}
+.dfnode.active{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.dfnode.active .dn{color:var(--green)}
+.dfnode.done{border-color:var(--green);background:rgba(34,197,94,.08)}
+.dfnode.done .dn{color:var(--green)}
+.dfnode.failed{border-color:var(--danger)}
+.dfnode.failed .dn{color:var(--danger)}
+.dfarrow{align-self:center;color:var(--line2);font:14px var(--mono);padding:0 4px;flex-shrink:0}
+.dfarrow.hot{color:var(--green)}
+.steps{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.step{display:flex;gap:10px;align-items:center;font:12.5px var(--mono);color:var(--gray)}
+.step .ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px}
+.step.active{color:var(--white)}
+.step.active .ic{border-color:var(--green);animation:pulse 1.2s ease-in-out infinite}
+.step.done{color:#D1D5DB}
+.step.done .ic{border-color:var(--green);background:var(--green);color:var(--black)}
+.step.failed .ic{border-color:var(--danger);background:var(--danger);color:var(--black)}
+.step.skipped .ic{border-color:var(--line2)}
+.step .sd{color:#4B5563;font-size:11px;margin-left:auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+#fresult{margin-top:12px;font:12.5px var(--mono)}
+#fresult .ok{color:var(--green)} #fresult .err{color:var(--danger)}
+#fresult a{color:var(--info);text-decoration:none} #fresult a:hover{text-decoration:underline}
+#fresult pre{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px;margin-top:8px;max-height:180px;overflow:auto;white-space:pre-wrap;color:#D1D5DB;font-size:11px}
+/* forecast overlay legend on the story chart */
+.fclegend{display:flex;gap:14px;font:11px var(--mono);color:var(--gray);margin-top:4px;flex-wrap:wrap}
+.fclegend i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+
 @media (prefers-reduced-motion:no-preference){
   #plist li,.controls button,nav button{transition:background .15s,border-color .15s}
   .edge.hot{animation:dash 1.2s linear infinite}
@@ -193,9 +229,24 @@ textarea:focus,input:focus{border-color:var(--gray)}
     <div class="ovgrid">
       <div class="panel full">
         <h2>Attack volume — all 21 services, last 120 days</h2>
-        <div class="ph">Daily scan records aggregated in ClickHouse (sum over ports). Hover for exact values; orange dots = wave days.</div>
+        <div class="ph">Daily scan records aggregated in ClickHouse (sum over ports). Hover for exact values; orange dots = wave days. After a forecast run the prediction is overlaid in a different color.</div>
         <div id="storyChart"></div>
       </div>
+
+      <div class="panel full" id="flowPanel">
+        <h2>Guided run — forecast → proposal → decision</h2>
+        <div class="ph">Start a forecast and watch each pipeline step light up; the dataflow strip mirrors where the run is. Langfuse links appear when a trace exists.</div>
+        <div class="flowbar">
+          <label for="f-port" style="color:var(--gray);font-size:12.5px">port</label>
+          <input type="number" id="f-port" min="1" max="65535" value="23" style="width:90px">
+          <button id="f-run" class="primary" type="button">▶ Run forecast</button>
+          <span id="f-status" style="color:var(--gray);font:12px var(--mono)"></span>
+        </div>
+        <div class="dataflow" id="dataflow"></div>
+        <div class="steps" id="fsteps"></div>
+        <div id="fresult"></div>
+      </div>
+
       <div class="panel">
         <h2>Per-port intensity — last 30 days</h2>
         <div class="ph">Total records per port; green = the port under discussion.</div>
@@ -502,7 +553,7 @@ async function select(id){
     <div id="status"></div>`;
   bindBandChart();
   const name = () => ($("#opname")||{}).value?.trim();
-  const say = (m,err)=>{ const el=$("#status"); if(el){ el.textContent=m; el.style.color=err?"var(--danger)":"var(--gray)"; } };
+  const say = (m,err,html)=>{ const el=$("#status"); if(el){ if(html!==undefined){ el.innerHTML=html; } else { el.textContent=m; } el.style.color=err?"var(--danger)":"var(--gray)"; } };
   const act = async (cmd, okMsg)=>{
     const n=name(); if(!n){ say("enter your operator name first", true); $("#opname").focus(); return; }
     say("running: "+cmd);
@@ -510,8 +561,38 @@ async function select(id){
     chatAdd(cmd,true); chatAdd(r.reply||r.error||"(no output)", !(r.reply&&/refused|not confirmed|error/i.test(r.reply)));
     say(okMsg||"done"); loadList(); select(id);
   };
-  $("#b-approve").onclick = ()=>act(`approve ${id} as ${name()}`);
-  $("#b-reject").onclick  = ()=>act(`reject ${id} as ${name()}`);
+  // decisions go through the async run layer: step progress + Langfuse link
+  const actRun = async (verb)=>{
+    const n=name(); if(!n){ say("enter your operator name first", true); $("#opname").focus(); return; }
+    say(`recording ${verb} ${id}…`);
+    const r = await api("/api/run/decision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({verb,id,name:n})});
+    if(r.error){ say("error: "+r.error, true); return; }
+    chatAdd(`${verb} ${id} as ${n}`, true);
+    const box=$("#status");
+    const t0=Date.now();
+    const poll=setInterval(()=>{
+      api("/api/run/"+r.id).then(run=>{
+        if(run.error){ clearInterval(poll); say("error: "+run.error,true); return; }
+        const done=run.steps.filter(s=>s.state==="done"||s.state==="skipped").length;
+        const cur=run.steps.find(s=>s.state==="active");
+        if(box) box.textContent=`${verb} ${id} · ${done}/${run.steps.length} steps${cur?" · "+cur.label:""} · ${Math.round((Date.now()-t0)/1000)}s`;
+        if(run.state!=="running"){
+          clearInterval(poll);
+          const traceLink = run.trace_id
+            ? ` · <a href="${LANGFUSE_BASE}/project/cmxaef8ve00uqad0e0djqrugj/traces/${run.trace_id}" target="_blank" rel="noopener">Langfuse trace ↗</a>` : "";
+          if(run.state==="done"){
+            say(`✓ ${verb} recorded${run.result&&run.result.execute?" · dry run executed":""}`, false,
+                `✓ ${verb} recorded${run.result&&run.result.execute?" · dry run executed":""}${traceLink}`);
+          } else {
+            say(`✗ ${verb} failed${traceLink}`, true, `✗ ${verb} failed${traceLink}`);
+          }
+          loadList(); select(id);
+        }
+      }).catch(()=>{});
+    }, 1000);
+  };
+  $("#b-approve").onclick = ()=>actRun("approve");
+  $("#b-reject").onclick  = ()=>actRun("reject");
   $("#b-execute").onclick = ()=>act(`execute ${id}`);
   $("#b-score").onclick   = ()=>act(`score ${id}`);
   $("#b-answer").onclick  = ()=>{ $("#answerbox").hidden=false; $("#answertext").focus(); };
@@ -819,6 +900,175 @@ $("#s-run").onclick = async ()=>{
   }catch(e){ st.textContent = "run failed: "+e; st.style.color = "var(--danger)"; }
   btn.disabled = false;
 };
+
+const LANGFUSE_BASE = "https://cloud.langfuse.com";
+const DF_NODES = ["ISC feeds","ClickHouse","Timestral","Context","Decider","Human gate"];
+/* map run-step keys -> dataflow node index (node lights up when any mapped step is active/done) */
+const DF_MAP = {
+  forecast: [["read","ClickHouse"],["plan","Timestral"],["forecast","Timestral"],["log","ClickHouse"],["context","Context"],["decide","Decider"],["gate","Human gate"]],
+  decision: [["gate","Human gate"],["record","Human gate"],["execute","Human gate"],["trace","Decider"]],
+};
+
+function renderDataflow(run){
+  const el = document.getElementById("dataflow");
+  if(!run){ el.innerHTML = DF_NODES.map((n,i)=>
+    `<div class="dfnode"><div class="dn">${n}</div></div>${i<DF_NODES.length-1?'<div class="dfarrow">→</div>':""}`).join(""); return; }
+  // compute node states from steps
+  const map = DF_MAP[run.kind] || [];
+  const nodeState = {};
+  for(const s of run.steps){
+    for(const [key,node] of map){
+      if(s.key !== key) continue;
+      const cur = nodeState[node] || "waiting";
+      const rank = {waiting:0,active:1,done:2,failed:2,skipped:2};
+      if(rank[s.state] >= rank[cur]) nodeState[node] = s.state === "waiting" ? cur : s.state;
+    }
+  }
+  el.innerHTML = DF_NODES.map(n=>{
+    const st = nodeState[n] || "waiting";
+    const cls = st==="waiting" ? "" : ` ${st}`;
+    const sub = st==="waiting" ? "" : st;
+    return `<div class="dfnode${cls}"><div class="dn">${n}</div>${sub?`<div class="ds">${sub}</div>`:""}</div>`;
+  }).join('<div class="dfarrow">→</div>');
+}
+
+function renderSteps(run){
+  const el = document.getElementById("fsteps");
+  const ic = {waiting:"·",active:"●",done:"✓",failed:"✗",skipped:"—"};
+  el.innerHTML = run.steps.map(s=>
+    `<div class="step ${s.state}"><span class="ic">${ic[s.state]||"·"}</span>${s.label}${s.detail?`<span class="sd">${s.detail}</span>`:""}</div>`
+  ).join("");
+}
+
+function renderFlowResult(run){
+  const el = document.getElementById("fresult");
+  if(run.state === "running"){ el.innerHTML = ""; return; }
+  let html = "";
+  if(run.state === "done" && run.kind === "forecast"){
+    html += `<span class="ok">✓ Forecast pipeline complete.</span> `;
+    if(run.proposal_id) html += `Proposal <b>${run.proposal_id}</b> is pending — <a href="#" id="go-proposals">open the proposals tab →</a> `;
+    if(run.trace_id) html += `· <a href="${LANGFUSE_BASE}/project/cmxaef8ve00uqad0e0djqrugj/traces/${run.trace_id}" target="_blank" rel="noopener">view Langfuse trace ↗</a>`;
+  } else if(run.state === "done" && run.kind === "decision"){
+    html += `<span class="ok">✓ Decision recorded${run.result && run.result.trace_id ? "" : " (trace link not found)"}</span>`;
+    if(run.trace_id) html += ` · <a href="${LANGFUSE_BASE}/project/cmxaef8ve00uqad0e0djqrugj/traces/${run.trace_id}" target="_blank" rel="noopener">view Langfuse trace ↗</a>`;
+  } else {
+    html += `<span class="err">✗ Run failed</span>`;
+  }
+  if(run.output) html += `<pre>${run.output.slice(-2500)}</pre>`;
+  el.innerHTML = html;
+  const gp = document.getElementById("go-proposals");
+  if(gp) gp.onclick = (e)=>{ e.preventDefault(); showView("proposals"); loadProposals(); };
+}
+
+let flowPoll = null;
+function startFlowRun(){
+  const btn = document.getElementById("f-run");
+  const port = document.getElementById("f-port").value || "23";
+  btn.disabled = true;
+  document.getElementById("f-status").textContent = "starting…";
+  document.getElementById("fresult").innerHTML = "";
+  fetch("/api/run/forecast",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({port})}).then(r=>r.json()).then(run=>{
+      if(run.error){ document.getElementById("f-status").textContent = "error: "+run.error; btn.disabled=false; return; }
+      if(flowPoll) clearInterval(flowPoll);
+      const t0 = Date.now();
+      flowPoll = setInterval(()=>{
+        fetch("/api/run/"+run.id).then(r=>r.json()).then(r2=>{
+          if(r2.error){ clearInterval(flowPoll); btn.disabled=false; return; }
+          renderDataflow(r2); renderSteps(r2);
+          document.getElementById("f-status").textContent =
+            `${r2.state} · ${Math.round((Date.now()-t0)/1000)}s`;
+          if(r2.state !== "running"){
+            clearInterval(flowPoll); flowPoll = null; btn.disabled = false;
+            renderFlowResult(r2);
+            if(r2.kind === "forecast") loadForecastOverlay(parseInt(port,10));
+          }
+        }).catch(()=>{});
+      }, 1200);
+    }).catch(e=>{ document.getElementById("f-status").textContent = "error: "+e; btn.disabled=false; });
+}
+document.getElementById("f-run").addEventListener("click", startFlowRun);
+
+/* ---------------- forecast overlay on the history chart ---------------- */
+function loadForecastOverlay(port){
+  fetch("/api/portseries?port="+port+"&days=120").then(r=>r.json()).then(d=>{
+    if(!d.series || !d.series.length) return;
+    const rows = d.series.map(r=>({date:r.date, records:parseInt(r.records,10)}));
+    renderStory(rows, d.forecast, port);
+  }).catch(()=>{});
+}
+
+function renderStory(rows, fc, port){
+  const el = document.getElementById("storyChart");
+  el.innerHTML = "";
+  const W = el.clientWidth || 1100, H = 380, m = {t:20,r:30,b:36,l:64};
+  const svg = d3.select(el).append("svg").attr("width",W).attr("height",H);
+  // include forecast dates in the x domain
+  let dates = rows.map(r=>r.date);
+  let fcDays = [];
+  if(fc && fc.days){
+    try{ fcDays = JSON.parse(fc.days); }catch(e){}
+    fcDays.forEach(d=>dates.push(d.date));
+  }
+  dates = [...new Set(dates)].sort();
+  const x = d3.scalePoint().domain(dates).range([m.l, W-m.r]);
+  const maxY = d3.max([...rows.map(r=>r.records), ...(fcDays.map(d=>d.expected||0)), 1]);
+  const y = d3.scaleLinear().domain([0, maxY*1.08]).nice().range([H-m.b, m.t]);
+  svg.append("g").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format("~s"))).call(g=>g.selectAll("text").attr("fill","#9CA3AF"))
+    .call(g=>g.selectAll(".domain,.tick line").attr("stroke","#26272B"));
+  const step = Math.max(1, Math.floor(dates.length/12));
+  svg.append("g").attr("transform",`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickValues(dates.filter((_,i)=>i%step===0)).tickFormat(d=>d.slice(5))).call(g=>g.selectAll("text").attr("fill","#9CA3AF"))
+    .call(g=>g.selectAll(".domain,.tick line").attr("stroke","#26272B"));
+  // history line — green, solid
+  svg.append("path").datum(rows).attr("fill","none").attr("stroke","#22C55E").attr("stroke-width",1.8)
+    .attr("d", d3.line().x(d=>x(d.date)).y(d=>y(d.records)).curve(d3.curveMonotoneX));
+  // history dots
+  svg.selectAll(".hd").data(rows).join("circle").attr("class","hd")
+    .attr("cx",d=>x(d.date)).attr("cy",d=>y(d.records)).attr("r",d=>d.records>0?2.6:0).attr("fill","#22C55E");
+  // wave markers
+  const thr = d3.mean(rows,r=>r.records)+d3.deviation(rows,r=>r.records);
+  rows.filter(r=>r.records>thr).forEach(r=>svg.append("circle")
+    .attr("cx",x(r.date)).attr("cy",y(r.records)).attr("r",4.5).attr("fill","#E8A33D").attr("stroke","#0E1117"));
+  // forecast overlay — orange dashed line with p10-p90 band, hoverable points
+  if(fcDays.length){
+    const fx = dates.indexOf(fcDays[0].date);
+    // uncertainty band
+    svg.append("path").datum(fcDays).attr("fill","rgba(232,163,61,.14)").attr("stroke","none")
+      .attr("d", d3.area().x(d=>x(d.date)).y0(d=>y(d.p10||0)).y1(d=>y(d.p90||0)).curve(d3.curveMonotoneX));
+    // expected line
+    svg.append("path").datum(fcDays).attr("fill","none").attr("stroke","#E8A33D").attr("stroke-width",2.2)
+      .attr("stroke-dasharray","6 4")
+      .attr("d", d3.line().x(d=>x(d.date)).y(d=>y(d.expected)).curve(d3.curveMonotoneX));
+    // hover points
+    const tip = d3.select(el).append("div")
+      .style("position","absolute").style("pointer-events","none").style("background","#1C1F26")
+      .style("border","1px solid #26272B").style("border-radius","4px").style("padding","6px 9px")
+      .style("font","11px var(--mono)").style("color","#D1D5DB").style("opacity",0).style("z-index",10);
+    svg.selectAll(".fd").data(fcDays).join("circle").attr("class","fd")
+      .attr("cx",d=>x(d.date)).attr("cy",d=>y(d.expected)).attr("r",4).attr("fill","#E8A33D").attr("stroke","#0E1117")
+      .style("cursor","crosshair")
+      .on("mousemove",function(ev,d){
+        tip.style("opacity",1)
+           .style("left",(ev.offsetX+14)+"px").style("top",(ev.offsetY-10)+"px")
+           .html(`<b>${d.date}</b> · ${PORTS[port]||(":"+port)} forecast<br>expected ${d3.format(",")(Math.round(d.expected))}<br>p10–p90 ${d3.format(",")(Math.round(d.p10||0))}–${d3.format(",")(Math.round(d.p90||0))}`);
+      })
+      .on("mouseleave",()=>tip.style("opacity",0));
+    // separator + label
+    if(fx>0){
+      svg.append("line").attr("x1",x(dates[fx-1])).attr("x2",x(dates[fx-1]))
+        .attr("y1",m.t).attr("y2",H-m.b).attr("stroke","#E8A33D").attr("stroke-dasharray","2 4").attr("opacity",.5);
+      svg.append("text").attr("x",x(dates[fx])+4).attr("y",m.t+10).attr("fill","#E8A33D")
+        .attr("font","10px var(--mono)").text("forecast →");
+    }
+    // legend
+    let lg = el.parentNode.querySelector(".fclegend");
+    if(!lg){ lg = document.createElement("div"); lg.className="fclegend"; el.parentNode.appendChild(lg); }
+    lg.innerHTML = `<span><i style="background:#22C55E"></i>history (attacks)</span>
+      <span><i style="background:#E8A33D"></i>forecast — expected</span>
+      <span><i style="background:rgba(232,163,61,.35)"></i>p10–p90 band</span>
+      <span style="color:#4B5563">: ${PORTS[port]||port} · as of ${fc.as_of} · horizon ${fc.horizon}d · ${fc.model}</span>`;
+  }
+}
 
 /* ---------------- boot ---------------- */
 loadList();
