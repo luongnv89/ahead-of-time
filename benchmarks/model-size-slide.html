@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ahead of Time — Model-size benchmark: Timestral 123M vs 209M</title>
+<title>Ahead of Time — Model-size benchmark: full Timestral family 5M / 28M / 123M / 209M</title>
+<!-- Diagrams only: Pele (pele.run, MIT) renders Mermaid syntax to SVG via CDN.
+     Everything else (text, tables, CSS bar chart) is offline by design:
+     no external fonts or images. -->
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
 <style>
   /* Offline by design: no external fonts, scripts or images. Matches deck/deck.html style. */
   :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; --good: #4ade80; --bad: #f87171; --warn: #fbbf24; }
@@ -41,94 +45,148 @@
   .kpi .v { font-size: clamp(20px, 2.4vw, 36px); font-weight: 700; color: var(--accent); font-family: ui-monospace, monospace; }
   .kpi .k { font-size: clamp(10px, 1vw, 14px); color: var(--muted); margin-top: 0.3vh; }
   .foot { margin-top: 1.6vh; font-size: clamp(10px, 1vw, 15px); color: #64748b; font-family: ui-monospace, monospace; }
+  /* --- family-slide additions --- */
+  .cols3 { display: flex; gap: 1.8vw; flex: 1; min-height: 0; }
+  .cols3 .col { flex: 1; }
+  table.bm.tight { font-size: clamp(10px, 0.95vw, 14px); }
+  table.bm.tight th, table.bm.tight td { padding: 0.35vh 0.4vw; }
+  /* HTML/CSS MAE bar chart (Mermaid/pele has no bar-chart primitive; this is the sanctioned
+     fallback, themed with the same pele dark palette) */
+  .bars { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .barrow { display: flex; align-items: center; gap: 0.5vw; margin-bottom: 0.55vh; }
+  .barrow .bl { flex: 0 0 8.5em; text-align: right; font-size: clamp(10px, 1vw, 15px); color: var(--muted); }
+  .barrow .btrack { flex: 1; background: #1F2937; border: 1px solid #374151; border-radius: 3px; height: clamp(10px, 1.4vh, 18px); }
+  .barrow .bar { height: 100%; border-radius: 2px; }
+  .barrow .bv { flex: 0 0 6.5em; font-size: clamp(10px, 1vw, 15px); color: var(--fg); }
+  .bar.b5m { background: #4ade80; } .bar.b28m { background: #34d399; }
+  .bar.b123m { background: #38bdf8; } .bar.b209m { background: #fbbf24; }
+  .bar.bnaive { background: #f87171; }
+  .barnote { font-size: clamp(9px, 0.9vw, 13px); color: #64748b; margin-top: 0.5vh; font-family: ui-monospace, monospace; }
+  /* Pele theme — dark palette mapped onto pele CSS variables (pele.run/theming) */
+  .pele {
+    --pele-bg: #0f172a;
+    --pele-fg: #E5E7EB;
+    --pele-muted: #94A3B8;
+    --pele-line: #6B7280;
+    --pele-surface: #111827;
+    --pele-surface-alt: #1F2937;
+    --pele-border: #374151;
+    --pele-accent: #38bdf8;
+    --pele-error: #f87171;
+  }
+  .mer { text-align: center; }
+  .mer .mermaid, .mer pre.mermaid { display: inline-block; text-align: left; }
+  .mer svg { max-width: 100% !important; width: 100% !important; height: auto !important; }
 </style>
 </head>
 <body>
 <div class="slide">
-  <h1>Bigger model, same plateau: <span class="accent">Timestral 123M vs 209M</span></h1>
-  <p class="sub">Backtest on unseen ISC data — 21 honeypot ports in ClickHouse · port 23 (Telnet) · 24–30 unseen as-of dates · identical series, dates and scoring for both models · 123M reproduces recorded baselines exactly</p>
+  <h1>Model size is second-order: the full family <span class="accent">5M / 28M / 123M / 209M</span> vs naive</h1>
+  <p class="sub">Backtest on unseen ISC data — port 23 (Telnet) · 30 as-of dates 2026-10-30 .. 2026-11-28 (24/28/30 scorable at 7d/3d/1d) · identical ClickHouse series, dates and median/p10/p90 scoring for all four checkpoints · naive repeat-last-day MAE 573,830</p>
 
-  <div class="cols">
+  <div class="cols3">
     <div class="col">
       <div>
         <h2>History window sweep <span class="tag">(7-day horizon, MAE vs actuals)</span></h2>
-        <table class="bm">
-          <tr><th>history</th><th>123M MAE</th><th>209M MAE</th><th>Δ MAE</th><th>band 123M→209M</th></tr>
-          <tr><td>7d</td><td>587,316</td><td>583,509</td><td class="good">−0.6%</td><td>76% → <b class="good">80%</b></td></tr>
-          <tr><td>14d</td><td>509,639</td><td>546,291</td><td class="bad">+7.2%</td><td>79% → 75%</td></tr>
-          <tr><td>30d</td><td>456,511</td><td>475,560</td><td class="bad">+4.2%</td><td>74% → 70%</td></tr>
-          <tr><td>60d</td><td>412,660</td><td>410,516</td><td class="good">−0.5%</td><td>75% → 73%</td></tr>
-          <tr class="hl"><td>90d ★</td><td>405,596</td><td>403,371</td><td class="good">−0.5%</td><td>76% → <b class="good">78%</b></td></tr>
-          <tr><td>180d</td><td>413,072</td><td>412,575</td><td>−0.1%</td><td>74% → 74%</td></tr>
-          <tr><td>365d</td><td>403,342</td><td>403,471</td><td>+0.0%</td><td>76% → 77%</td></tr>
-          <tr class="hl"><td>full (1,435d)</td><td><b>397,003</b></td><td><b>396,646</b></td><td>−0.1%</td><td>76% → <b class="good">80%</b></td></tr>
-          <tr><td>naive baseline</td><td colspan="4" style="text-align:right">repeat last day: 573,830</td></tr>
+        <table class="bm tight">
+          <tr><th>history</th><th>5M</th><th>28M</th><th>123M</th><th>209M</th><th>5M vs 123M</th><th>28M vs 123M</th></tr>
+          <tr><td>7d</td><td>580,840</td><td>614,360</td><td>587,316</td><td>583,509</td><td class="good">−1.1%</td><td class="bad">+4.6%</td></tr>
+          <tr><td>14d</td><td>550,573</td><td>551,433</td><td>509,639</td><td>546,291</td><td class="bad">+8.0%</td><td class="bad">+8.2%</td></tr>
+          <tr><td>30d</td><td>493,188</td><td>476,565</td><td>456,511</td><td>475,560</td><td class="bad">+8.0%</td><td class="bad">+4.4%</td></tr>
+          <tr><td>60d</td><td>429,214</td><td>419,670</td><td>412,660</td><td>410,516</td><td>+4.0%</td><td>+1.7%</td></tr>
+          <tr class="hl"><td>90d ★</td><td><b class="good">400,913</b></td><td>407,811</td><td>405,596</td><td>403,371</td><td class="good">−1.2%</td><td>+0.5%</td></tr>
+          <tr><td>180d</td><td>427,711</td><td>433,147</td><td>413,072</td><td>412,575</td><td>+3.5%</td><td>+4.9%</td></tr>
+          <tr><td>365d</td><td>410,438</td><td>416,616</td><td>403,342</td><td>403,471</td><td>+1.8%</td><td>+3.3%</td></tr>
+          <tr class="hl"><td>full (1,435d)</td><td>405,520</td><td>403,638</td><td><b>397,003</b></td><td><b>396,646</b></td><td>+2.1%</td><td>+1.7%</td></tr>
+          <tr><td>naive baseline</td><td colspan="6" style="text-align:right">repeat last day: <b class="bad">573,830</b></td></tr>
         </table>
       </div>
       <div class="chart">
-        <svg viewBox="0 0 640 210" role="img" aria-label="MAE by history window, 123M vs 209M">
-          <!-- y: 380k..600k mapped to 180..10 px; x: 8 windows -->
-          <g font-family="ui-monospace,monospace" font-size="11" fill="#64748b">
-            <text x="4" y="14">600k</text><text x="4" y="76">500k</text><text x="4" y="138">400k</text>
-            <line x1="46" y1="10" x2="630" y2="10" stroke="#1e293b"/><line x1="46" y1="72" x2="630" y2="72" stroke="#1e293b"/><line x1="46" y1="134" x2="630" y2="134" stroke="#1e293b"/>
-          </g>
-          <!-- 123M line (#38bdf8) -->
-          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5"
-            points="70,18 148,55 226,84 304,109 382,114 460,110 538,114 616,116"/>
-          <!-- 209M line (#fbbf24, dashed) -->
-          <polyline fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="6 4"
-            points="70,20 148,2 226,12 304,110 382,115 460,111 538,114 616,116"/>
-          <g font-family="ui-monospace,monospace" font-size="11" fill="#94a3b8" text-anchor="middle">
-            <text x="70" y="200">7d</text><text x="148" y="200">14d</text><text x="226" y="200">30d</text>
-            <text x="304" y="200">60d</text><text x="382" y="200">90d</text><text x="460" y="200">180d</text>
-            <text x="538" y="200">365d</text><text x="616" y="200">full</text>
-          </g>
-          <text x="390" y="106" font-family="ui-monospace,monospace" font-size="11" fill="#4ade80">error plateau ~90d — both models</text>
-        </svg>
-        <div class="legend">
-          <span><i style="background:#38bdf8"></i>123M (default)</span>
-          <span><i style="background:#fbbf24"></i>209M</span>
-          <span style="color:#64748b">MAE, lower = better · naive = 573,830</span>
+        <div class="bars">
+          <div class="barrow"><span class="bl">5M</span><div class="btrack"><div class="bar b5m" style="width:67.6%"></div></div><span class="bv">405,520</span></div>
+          <div class="barrow"><span class="bl">28M</span><div class="btrack"><div class="bar b28m" style="width:67.3%"></div></div><span class="bv">403,638</span></div>
+          <div class="barrow"><span class="bl">123M (default)</span><div class="btrack"><div class="bar b123m" style="width:66.2%"></div></div><span class="bv">397,003</span></div>
+          <div class="barrow"><span class="bl">209M</span><div class="btrack"><div class="bar b209m" style="width:66.1%"></div></div><span class="bv">396,646</span></div>
+          <div class="barrow"><span class="bl">naive</span><div class="btrack"><div class="bar bnaive" style="width:95.6%"></div></div><span class="bv">573,830</span></div>
         </div>
+        <div class="barnote">Full-history MAE, bar scale 0–600k · all four checkpoints within a ~2% band — history length and horizon are the levers that move the numbers</div>
+      </div>
+      <div class="mer chart" style="background:#111827;border-color:#374151;">
+        <pre class="mermaid">
+flowchart LR
+  A["on-prem / edge"] -->|"TIMESTRAL_MODEL=5M"| M5["5M fallback<br/>load 0.4 s · 0.009-0.02 s/call<br/>MAE +2.1% · band 81%"]
+  B["default deployment"] -->|"TIMESTRAL_MODEL=123M"| M123["123M default<br/>load 2.0 s · 0.09-0.13 s/call<br/>MAE 397,003 · band 76%"]
+  M5 --> V["~2% MAE band at full history<br/>all crush naive (573,830) by ~29-30%"]
+  M123 --> V
+        </pre>
       </div>
     </div>
 
-    <div class="col side">
-      <div class="kpis">
-        <div class="kpi"><div class="v">≤0.6%</div><div class="k">best MAE gain for 209M<br>(worst: +7.2% at 14d)</div></div>
-        <div class="kpi"><div class="v">+4 pts</div><div class="k">p10–p90 band coverage<br>closer to 80% nominal</div></div>
-        <div class="kpi"><div class="v">1.5–2×</div><div class="k">slower per call<br>(still sub-second)</div></div>
+    <div class="col">
+      <div>
+        <h2>Horizon sweep <span class="tag">(full history · MAE, then p10–p90 band %)</span></h2>
+        <table class="bm tight">
+          <tr><th>horizon</th><th>5M</th><th>28M</th><th>123M</th><th>209M</th><th>band 5M·28M·123M·209M</th></tr>
+          <tr><td>1d</td><td>287,037</td><td>288,235</td><td>281,668</td><td>281,009</td><td>80 · 83 · 80 · 83</td></tr>
+          <tr class="hl"><td>3d ★</td><td>368,186</td><td>367,057</td><td>353,123</td><td>354,732</td><td>80 · 81 · 76 · 80</td></tr>
+          <tr><td>7d</td><td>405,520</td><td>403,638</td><td>397,003</td><td>396,646</td><td><b class="good">81</b> · <b class="good">83</b> · <b class="bad">76</b> · 80</td></tr>
+        </table>
       </div>
       <div>
-        <h2>Horizon sweep <span class="tag">(full history)</span></h2>
-        <table class="bm">
-          <tr><th>horizon</th><th>123M MAE</th><th>209M MAE</th><th>band 123M→209M</th></tr>
-          <tr><td>1d</td><td>281,668</td><td>281,009</td><td>80% → <b class="good">83%</b></td></tr>
-          <tr class="hl"><td>3d ★</td><td>353,123</td><td>354,732</td><td>76% → <b class="good">80%</b></td></tr>
-          <tr><td>7d</td><td>397,003</td><td>396,646</td><td>76% → <b class="good">80%</b></td></tr>
+        <h2>Band coverage <span class="tag">(vs 80% nominal, full history)</span></h2>
+        <table class="bm tight">
+          <tr><th>model</th><th>5M</th><th>28M</th><th>123M</th><th>209M</th></tr>
+          <tr><td>p10–p90 coverage</td><td class="good"><b>81%</b></td><td class="good"><b>83%</b></td><td class="bad">76%</td><td class="good">80%</td></tr>
         </table>
+        <p class="sub" style="margin:0.5vh 0 0;font-size:clamp(9px,0.9vw,13px)">Small models are not worse on calibration — better. 28M is the best-calibrated model of the whole family. Caveat: 5M's bands degrade on short history (64–65% at 30d/60d) — deployed config uses ≥90d. MAPE at full history: 5M 37.6% · 28M 37.0% · 123M 36.3% · 209M 35.9%.</p>
+      </div>
+      <div>
+        <h2>Wall-clock cost <span class="tag">(load once · per forecast call)</span></h2>
+        <table class="bm tight">
+          <tr><th>model</th><th>load</th><th>per call</th></tr>
+          <tr class="hl"><td>5M</td><td>≈ 0.4 s</td><td class="good">0.009–0.02 s</td></tr>
+          <tr><td>28M</td><td>≈ 0.4 s</td><td class="good">0.027–0.05 s</td></tr>
+          <tr><td>123M</td><td>≈ 2.0 s</td><td>0.09–0.13 s</td></tr>
+          <tr><td>209M</td><td>≈ 2.1–4.3 s</td><td>0.14–0.26 s</td></tr>
+        </table>
+        <p class="sub" style="margin:0.5vh 0 0;font-size:clamp(9px,0.9vw,13px)">Small models ~5–10× faster than 123M — a 7-port fan-out costs well under 0.15 s total with 5M. (5M first run 43.7 s included the HF download; cached re-load 0.43 s.)</p>
       </div>
       <div>
         <h2>Cross-port check <span class="tag">(90d / 3d)</span></h2>
-        <table class="bm">
-          <tr><th>port</th><th>123M MAE</th><th>209M MAE</th><th>Δ MAE</th></tr>
-          <tr><td>445 (SMB)</td><td>7,681</td><td>7,653</td><td>−0.4%</td></tr>
-          <tr><td>22 (SSH)</td><td>323,869</td><td>313,299</td><td class="good">−3.3%*</td></tr>
+        <table class="bm tight">
+          <tr><th>port</th><th>5M</th><th>28M</th><th>123M</th><th>209M</th></tr>
+          <tr><td>445 (SMB)</td><td>7,784</td><td>7,979</td><td><b>7,681</b></td><td><b>7,653</b></td></tr>
+          <tr><td>22 (SSH)</td><td><b class="good">307,155</b></td><td>312,744</td><td>323,869</td><td>313,299</td></tr>
         </table>
-        <p class="sub" style="margin:0.5vh 0 0;font-size:clamp(10px,1vw,14px)">* likely noise at this sample size</p>
+        <p class="sub" style="margin:0.5vh 0 0;font-size:clamp(9px,0.9vw,13px)"><b class="warn">Caveat:</b> cross-port small-model rows were scored on 26 dates (two dates dropped for missing actuals), so cross-port deltas are <b>indicative only</b> — 5M's port-22 win (−5.2% vs 123M) is likely noise at this sample size, mirroring the 209M port-22 result.</p>
+      </div>
+    </div>
+
+    <div class="col" style="flex:0.9;">
+      <div class="kpis" style="flex-direction:column;">
+        <div class="kpi"><div class="v">~2%</div><div class="k">MAE cost of 5M vs 123M at full history<br>(at 90d, 5M is actually better: 400,913 vs 405,596)</div></div>
+        <div class="kpi"><div class="v">5–10×</div><div class="k">latency gain per call with 5M<br>(0.009–0.02 s vs 0.09–0.13 s) · 24× fewer params</div></div>
+        <div class="kpi"><div class="v">81 / 83%</div><div class="k">band coverage 5M / 28M vs 76% for 123M<br>at 80% nominal — small models calibrate better</div></div>
       </div>
       <div class="verdict">
-        <h2>Verdict: keep 123M as default</h2>
+        <h2>Verdict</h2>
         <ul class="v">
-          <li><b>Point accuracy is a wash</b> — ≤0.6% MAE in good configs, worse on short windows; the 90d/3d plateau does not move.</li>
-          <li><b>One real win:</b> better-calibrated p10–p90 bands (80% vs 76% at full history) — matters for the decider's p90-escalation rule.</li>
-          <li><b>Opt-in path exists:</b> <b>TIMESTRAL_MODEL=mistralai/Timestral-209M</b> — no code change needed.</li>
+          <li><b>Keep 123M as the default — unchanged.</b> All four checkpoints land in a ~2% MAE band at full history and every one crushes naive (573,830) by ~29–30%.</li>
+          <li><b>5M = validated lightweight on-prem fallback:</b> ~2% MAE cost, 5–10× latency gain, 0.4 s load, and better-than-default band calibration. <b>TIMESTRAL_MODEL=mistralai/Timestral-5M</b> for edge/on-prem or demos.</li>
+          <li><b>28M = middle ground:</b> 209M-style band calibration (83%) without its latency.</li>
+          <li><b>123M vs 209M unchanged:</b> 209M is not materially more accurate (≤0.6% MAE); opt-in only for its +4-pt band coverage.</li>
         </ul>
       </div>
     </div>
   </div>
 
-  <p class="foot">scripts/experiment_model_size.py · benchmarks/model-size-benchmark.md · raw: benchmarks/model-size-results.json, cross-port-results.json · all forecasts logged in aot.forecasts with model + timestamp</p>
+  <p class="foot">scripts/experiment_model_size.py · scripts/experiment_model_size_small.py · benchmarks/model-size-benchmark.md · model-size-small-report.md · raw: model-size-results.json, model-size-small-results.json, cross-port-results.json · charts: MAE bars in HTML/CSS (pele has no bar primitive), decision flow via Pele/Mermaid</p>
 </div>
+<script>
+  for (const el of document.querySelectorAll('pre.mermaid')) {
+    try { pele.mount(el, el.textContent); } catch(e) { el.textContent = 'Diagram error: ' + e.message; }
+  }
+  document.title = 'model-size-slide:pele-ready';
+</script>
 </body>
 </html>
