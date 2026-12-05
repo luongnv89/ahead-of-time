@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ahead of Time — forecast → prescription, under human control</title>
+<title>Ahead of Time: attack forecasts, prescriptions, and a human at the gate</title>
+<meta name="description" content="An agent team forecasts internet scan volume with Timestral, prescribes an operator action with Mistral Large 4, and stops to ask a human when the signal is ambiguous. Evidence for each judging criterion.">
+<link rel="icon" href="assets/logo/favicon.svg" type="image/svg+xml">
 <style>
 :root{
-  --black:#000; --white:#FFF; --gray:#6B7280; --green:#22C55E;
+  --black:#000; --white:#FFF; --gray:#9CA3AF; --dim:#6B7280; --green:#22C55E;
   --surface:#0A0A0A; --line:#1F1F1F; --line2:#2E2E2E;
   --danger:#EF4444; --warn:#F59E0B; --info:#3B82F6;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -17,353 +19,480 @@ html{background:var(--black);scroll-behavior:smooth}
 body{background:var(--black);color:var(--white);font:15px/1.6 var(--sans)}
 a{color:var(--white)}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
+code{font:12.5px var(--mono);color:#D1D5DB;background:#111;padding:1px 5px;border-radius:3px}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+section[id],header[id]{scroll-margin-top:64px}
 
 /* nav */
 nav{position:sticky;top:0;background:rgba(0,0,0,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:10}
 nav .wrap{display:flex;align-items:center;gap:12px;padding:12px 24px}
 nav img{height:26px}
-nav .brand{font:600 15px var(--sans)}
-nav .links{margin-left:auto;display:flex;gap:14px;font-size:13px}
+nav .brand{font:600 15px var(--sans);white-space:nowrap}
+nav .links{margin-left:auto;display:flex;gap:14px;font-size:13px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 nav .links a{color:var(--gray);text-decoration:none}
 nav .links a:hover{color:var(--white)}
-nav .cta{font:600 12.5px var(--sans);padding:6px 14px;border-radius:4px;background:var(--white);color:var(--black);text-decoration:none}
+nav .cta{font:600 12.5px var(--sans);padding:6px 14px;border-radius:4px;background:var(--white);color:var(--black)!important;text-decoration:none;white-space:nowrap}
 nav .cta:hover{background:var(--green)}
+@media (max-width:860px){nav .links a:not(.cta){display:none}}
 
 /* hero */
-.hero{padding:80px 0 56px;text-align:center;border-bottom:1px solid var(--line)}
+.hero{padding:76px 0 52px;text-align:center;border-bottom:1px solid var(--line)}
 .hero .eyebrow{color:var(--green);font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.14em;margin-bottom:16px}
-.hero h1{font:700 clamp(30px,5vw,52px)/1.12 var(--sans);letter-spacing:-.02em;max-width:840px;margin:0 auto 18px}
+.hero h1{font:700 clamp(30px,5vw,50px)/1.12 var(--sans);letter-spacing:-.02em;max-width:860px;margin:0 auto 18px}
 .hero h1 em{font-style:normal;color:var(--green)}
-.hero p{color:#D1D5DB;max-width:680px;margin:0 auto 30px;font-size:16px}
-.hero .stack{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:34px}
-.hero .stack span{font:600 12px var(--mono);border:1px solid var(--line2);border-radius:20px;padding:6px 14px;color:var(--gray)}
-.hero .stack span b{color:var(--white)}
+.hero p{color:#D1D5DB;max-width:700px;margin:0 auto 28px;font-size:16px}
 .hero .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .btn{font:600 14px var(--sans);padding:11px 22px;border-radius:5px;text-decoration:none;border:1px solid var(--white)}
 .btn.primary{background:var(--white);color:var(--black)}
 .btn.primary:hover{background:var(--green);border-color:var(--green)}
 .btn.ghost{color:var(--white);background:transparent;border-color:var(--line2)}
 .btn.ghost:hover{border-color:var(--gray)}
-.hero .note{color:var(--gray);font-size:12px;margin-top:18px;font-family:var(--mono)}
+.hero .note{color:var(--dim);font-size:12px;margin-top:22px;font-family:var(--mono)}
 
 /* sections */
 section{padding:64px 0;border-bottom:1px solid var(--line)}
-section h2{font:700 26px var(--sans);letter-spacing:-.01em;margin-bottom:6px}
-section .lede{color:var(--gray);max-width:720px;margin-bottom:30px}
-.kicker{color:var(--green);font:600 11.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+section h2{font:700 27px/1.25 var(--sans);letter-spacing:-.01em;margin-bottom:8px}
+section h3.sub{font:600 16px var(--sans);margin:34px 0 12px}
+section .lede{color:var(--gray);max-width:760px;margin-bottom:28px}
+.kicker{display:flex;align-items:center;gap:10px;color:var(--green);font:600 11.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+.pts{color:var(--black);background:var(--green);border-radius:3px;padding:1px 7px;letter-spacing:.04em}
 
-/* problem cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+/* scorecard */
+.score{width:100%;border-collapse:collapse;border-top:3px solid var(--white)}
+.score thead th{background:#141414;color:var(--white);font:600 13px var(--sans);text-align:left;padding:12px 16px}
+.score thead th:last-child,.score td.p{text-align:right}
+.score td{padding:16px;border-bottom:1px solid var(--line2);vertical-align:top;font-size:14px}
+.score td.c{font-weight:600;width:22%}
+.score td.c a{text-decoration:none}
+.score td.c a:hover{color:var(--green)}
+.score td.ask{color:var(--gray);width:28%}
+.score td.ev{color:#E5E7EB}
+.score td.p{font:700 15px var(--mono);color:var(--green);width:60px}
+.score tfoot td{color:var(--dim);font:12px var(--mono);border:0;padding-top:12px}
+@media (max-width:760px){
+  .score thead{display:none}
+  .score tr{display:block;border-bottom:1px solid var(--line2);padding:12px 0}
+  .score td{display:block;border:0;padding:4px 0;width:auto!important;text-align:left!important}
+  .score td.ask::before{content:"What gets you there: ";color:var(--dim)}
+  .score td.p::before{content:"Points: ";color:var(--dim);font-weight:400}
+}
+
+/* stat cards */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
 .card{border:1px solid var(--line);border-radius:8px;padding:20px;background:var(--surface)}
-.card h3{font:600 15px var(--sans);margin-bottom:8px}
-.card p{color:var(--gray);font-size:13.5px}
-.card .big{font:700 28px var(--mono);color:var(--green);margin-bottom:6px}
-.card.warn .big{color:var(--warn)}
+.card .v{font:700 26px var(--mono);margin-bottom:4px}
+.card .v.g{color:var(--green)} .card .v.w{color:var(--warn)}
+.card h4{font:600 14px var(--sans);margin-bottom:6px}
+.card p{color:var(--gray);font-size:13px}
+.card.miss{border-left:3px solid var(--warn)}
 
-/* dataflow */
-.flow{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
-.flow svg{min-width:900px;width:100%;height:auto;display:block}
-.fn rect{fill:var(--black);stroke:var(--line2);rx:6}
-.fn text{fill:var(--white);font:11.5px var(--mono)}
-.fn .t2{fill:var(--gray);font-size:9.5px}
-.fn.hl rect{stroke:var(--green)}
-.fn.hl text:first-of-type{fill:var(--green)}
-.fe{stroke:var(--line2);stroke-width:1.4;fill:none}
-.fe.hot{stroke:var(--green);stroke-dasharray:5 4}
-@media (prefers-reduced-motion:no-preference){.fe.hot{animation:dash 1.2s linear infinite}
-@keyframes dash{to{stroke-dashoffset:-18}}}
-.flow .cap{color:var(--gray);font-size:12.5px;margin-top:14px;max-width:860px}
+/* data tables */
+.tbl{width:100%;border-collapse:collapse;font:13px var(--mono)}
+.tbl th{color:var(--gray);font-weight:600;text-align:right;padding:8px 12px;border-bottom:1px solid var(--line2)}
+.tbl td{text-align:right;padding:8px 12px;border-bottom:1px solid var(--line);color:#D1D5DB}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr.bad td{color:var(--warn)}
+.tbl .good{color:var(--green)}
+.tblwrap{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px 8px 4px;overflow-x:auto}
+.src{color:var(--dim);font:12px var(--mono);margin-top:10px}
 
-/* stack roles */
-.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+/* agent roles */
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
 .role{border:1px solid var(--line);border-left:3px solid var(--green);border-radius:6px;padding:18px;background:var(--surface)}
-.role h3{font:600 14.5px var(--sans);margin-bottom:4px}
 .role .tag{font:600 10.5px var(--mono);color:var(--green);text-transform:uppercase;letter-spacing:.08em}
-.role p{color:var(--gray);font-size:13px;margin-top:8px}
-.role code{font:11.5px var(--mono);color:#D1D5DB;background:var(--black);padding:1px 5px;border-radius:3px}
+.role h4{font:600 15px var(--sans);margin:2px 0 6px}
+.role p{color:var(--gray);font-size:13px}
+.role.gate{border-left-color:var(--warn)} .role.gate .tag{color:var(--warn)}
 
-/* sequence */
-.seq{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
-.seq svg{min-width:880px;width:100%;height:auto;display:block}
-.seq .actor rect{fill:var(--black);stroke:var(--line2);rx:5}
-.seq .actor text{fill:var(--white);font:600 10.5px var(--mono)}
-.seq .actor .t2{fill:var(--gray);font-weight:400;font-size:9px}
-.seq .life{stroke:var(--line2);stroke-dasharray:3 4}
-.seq .msg{stroke:#D1D5DB;stroke-width:1.3;fill:none}
-.seq .msg.a{stroke:var(--green)}
-.seq .msg.h{stroke:var(--warn)}
-.seq text.mt{fill:#D1D5DB;font:9.5px var(--mono)}
-.seq text.mt.a{fill:var(--green)}
-.seq text.mt.h{fill:var(--warn)}
-.seq .num{fill:var(--green);font:700 10px var(--mono)}
+/* diagrams */
+.diag{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto;margin-top:20px}
+.diag .mermaid{display:flex;justify-content:center;margin:0;font:11px var(--mono);color:var(--dim)}
+.diag .mermaid svg{min-width:720px;width:100%;height:auto;max-width:1000px}
+.diag .cap{color:var(--gray);font-size:12.5px;margin-top:14px;max-width:860px}
 
-/* honesty */
-.honesty{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media (max-width:800px){.honesty{grid-template-columns:1fr}}
-.hcard{border:1px solid var(--line);border-radius:8px;padding:20px;background:var(--surface)}
-.hcard h3{font:600 14px var(--sans);margin-bottom:8px}
-.hcard p{color:var(--gray);font-size:13px}
-.hcard .v{font:700 22px var(--mono);color:var(--white);margin-bottom:4px}
-.hcard .v.g{color:var(--green)} .hcard .v.w{color:var(--warn)}
+.handoff{list-style:none;display:flex;flex-wrap:wrap;gap:10px 0;counter-reset:h}
+.handoff li{counter-increment:h;position:relative;flex:1 1 104px;min-width:104px;padding:0 18px 0 0}
+.handoff li b{display:block;font:600 12.5px var(--mono);color:var(--white);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;background:var(--black)}
+.handoff li b::before{content:counter(h) " ";color:var(--green)}
+.handoff li.h b{border-color:var(--warn);color:var(--warn)}
+.handoff li span{display:block;color:var(--gray);font-size:11.5px;line-height:1.4;margin-top:6px;padding-right:4px}
+.handoff li:not(:last-child)::after{content:"→";position:absolute;right:3px;top:7px;color:var(--green);font:600 14px var(--mono)}
 
-footer{padding:36px 0;color:var(--gray);font-size:12.5px}
+/* two-column split */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+pre.code{font:12.5px/1.55 var(--mono);color:#D1D5DB;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;overflow-x:auto;white-space:pre}
+pre.code .k{color:var(--green)} pre.code .c{color:var(--dim)}
+ul.facts{list-style:none;display:grid;gap:10px}
+ul.facts li{padding-left:18px;position:relative;color:#D1D5DB;font-size:14px}
+ul.facts li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--green)}
+ul.facts li.w::before{background:var(--warn)}
+
+/* timeline of scored decisions */
+.tl{display:grid;gap:12px}
+.tl .row{display:grid;grid-template-columns:62px 1fr 78px;gap:4px 14px;align-items:baseline;border:1px solid var(--line);border-radius:6px;padding:14px 16px;background:var(--surface);font-size:13.5px}
+.tl .d{font:600 13px var(--mono)}
+.tl .a{font:12px var(--mono);color:var(--gray);grid-column:2}
+.tl .o{grid-column:2}
+.tl .d{grid-row:1/3}
+.tl .r{grid-column:3;grid-row:1}
+.tl .o{color:#D1D5DB}
+.tl .r{font:700 12px var(--mono);text-align:right}
+.tl .r.ok{color:var(--green)} .tl .r.no{color:var(--warn)}
+@media (max-width:760px){.tl .row{grid-template-columns:1fr}.tl .r{text-align:left}}
+
+/* prescription card */
+.rx{border:1px solid var(--line2);border-radius:8px;background:var(--surface);padding:20px;font-size:13.5px}
+.rx .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font:600 12px var(--mono);color:var(--gray)}
+.rx .st{color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:1px 7px;white-space:nowrap}
+.rx .act{font:700 18px var(--mono);color:var(--green);margin-bottom:12px}
+.rx dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px}
+.rx dt{color:var(--dim);font:12px var(--mono)}
+.rx dd{color:#E5E7EB}
+.band{position:relative;height:10px;background:#111;border-radius:5px;margin:6px 0 2px}
+.band span{position:absolute;top:0;bottom:0;border-radius:5px;background:rgba(34,197,94,.35);border:1px solid var(--green)}
+.band i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--white)}
+
+
+/* final CTA */
+.final{text-align:center}
+.final .lede{margin:0 auto 24px}
+.final pre.code{text-align:left;max-width:760px;margin:0 auto 26px}
+.final .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+footer{padding:36px 0;color:var(--dim);font-size:12.5px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-footer a{color:var(--gray)} footer a:hover{color:var(--white)}
+footer a{color:var(--dim)} footer a:hover{color:var(--white)}
 </style>
 </head>
 <body>
 
-<nav>
+<nav aria-label="Main">
   <div class="wrap">
     <img src="assets/logo/logo-mark.svg" alt="Ahead of Time logo" width="26" height="26">
     <span class="brand">Ahead of Time</span>
     <div class="links">
-      <a href="#idea">The idea</a>
-      <a href="#flow">How it works</a>
-      <a href="#stack">The stack</a>
-      <a href="#sequence">Sequence</a>
-      <a href="#honesty">Results</a>
-      <a class="cta" href="https://github.com/luongnv89/ahead-of-time">Source on GitHub →</a>
+      <a href="#scorecard">Scorecard</a>
+      <a href="#quality">Forecast quality</a>
+      <a href="#agents">Agents</a>
+      <a href="#observability">Observability</a>
+      <a href="#clickhouse">ClickHouse</a>
+      <a href="#decision">Decision</a>
+      <a class="cta" href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">Get the source →</a>
     </div>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <div class="eyebrow">Mistral × ClickHouse × Eugenia School — Ahead of Time hackathon</div>
-    <h1>Scan waves are <em>predictable</em>.<br>Prescriptions need <em>human consent</em>.</h1>
-    <p>Ahead of Time watches internet-wide scan telemetry, forecasts attack volume per service with
-    <b>Timestral</b>, and has <b>Mistral Large 4</b> prescribe an operator action — every forecast logged in
-    <b>ClickHouse</b>, every agent step traced in <b>Langfuse</b>, and nothing executed without a human.</p>
-    <div class="stack">
-      <span><b>Timestral-123M</b> · forecasting</span>
-      <span><b>Mistral Large 4</b> · reasoning &amp; prescription</span>
-      <span><b>ClickHouse</b> · telemetry at scale</span>
-      <span><b>Langfuse</b> · observability</span>
-    </div>
+    <div class="eyebrow">Ahead of Time hackathon · Mistral × ClickHouse × Eugenia School · Paris, 5 Dec 2026</div>
+    <h1>Forecast what's <em>forecastable</em>.<br>Ask a <em>human</em> about the rest.</h1>
+    <p>An agent team forecasts internet scan volume per port with <b>Timestral</b>, prescribes an operator action
+    with <b>Mistral Large 4</b>, and stops to ask when the signal is ambiguous. On SMB, SSH and Telnet the forecast
+    beats a naive baseline by 24–32%. On RDP it loses, and the page below says so.</p>
     <div class="btns">
-      <a class="btn primary" href="https://github.com/luongnv89/ahead-of-time">Read the repo</a>
-      <a class="btn ghost" href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Langfuse traces ↗</a>
-      <a class="btn ghost" href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">Source on GitHub ↗</a>
+      <a class="btn primary" href="#scorecard">Check the evidence per criterion</a>
+      <a class="btn ghost" href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Open the Langfuse traces ↗</a>
+      <a class="btn ghost" href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">Clone the repo ↗</a>
     </div>
-    <div class="note">ISC DShield porthistory · 21 services · 1,434 days · 30,114 rows in ClickHouse · 393k labeled IPs</div>
+    <div class="note">SANS ISC DShield · 21 port series · 2023-01-01 → 2026-12-05 · 30,134 rows · 586,028 notable IPs · 98 forecasts logged in ClickHouse</div>
   </div>
 </header>
 
-<section id="idea">
+<section id="scorecard">
   <div class="wrap">
-    <div class="kicker">The problem</div>
-    <h2>Defenders react. Attackers don't wait.</h2>
-    <p class="lede">Internet-wide scan telemetry shows clear multi-day waves — spikes of 2–4× the median that build over
-    days before they peak. By the time a wave is visible in dashboards, the window to act has closed. And an autonomous
-    "AI defender" that blocks without consent is its own incident.</p>
-    <div class="cards">
-      <div class="card">
-        <div class="big">3.7M</div>
-        <h3>Records in the worst week</h3>
-        <p>Port 23 (Telnet) saw a 3,748,789-record wave in Nov 2025 — 3.75× the prior 7-day average. Visible in the data <i>before</i> it peaked.</p>
-      </div>
-      <div class="card warn">
-        <div class="big">35.4%</div>
-        <h3>MAPE on unseen data</h3>
-        <p>Backtested on a 30-day hidden holdout: MAE 346,855 records, p10–p90 band captured the realized peak 77% of the time. Honest numbers, not cherry-picked.</p>
-      </div>
-      <div class="card">
-        <div class="big">0</div>
-        <h3>Unsupervised actions</h3>
-        <p>Every prescription waits at a human gate. Execute is dry-run only. When the agent isn't sure, <code>ask_human</code> is a first-class outcome — it happened, and we kept it in the record.</p>
-      </div>
-    </div>
+    <div class="kicker">Scoring and judging</div>
+    <h2>Evidence for each criterion, in order of weight</h2>
+    <p class="lede">The jury scores five things. Each row names what the criterion asks for, what this build shows, and the section that proves it.</p>
+    <table class="score">
+      <thead><tr><th>What we score</th><th>What gets you there</th><th>What this build shows</th><th>Points</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="c"><a href="#quality">Forecast and prescription quality →</a></td>
+          <td class="ask">A held-out backtest, recommendations an expert would sign off on, and honesty about the misses</td>
+          <td class="ev">30 unseen days: MAPE 35.4%, 77% of days inside the p10–p90 band. Every ATT&amp;CK ID re-verified. The 15 Nov wave miss and the RDP loss are on this page.</td>
+          <td class="p">25</td>
+        </tr>
+        <tr>
+          <td class="c"><a href="#agents">Multi-agent design →</a></td>
+          <td class="ask">Clear roles and handoffs, and agents that stop and ask before anything risky</td>
+          <td class="ev">Orchestrator → forecaster → context → decider → guardrail. <code>ask_human</code> is one of six actions. Nothing runs without a typed approval.</td>
+          <td class="p">25</td>
+        </tr>
+        <tr>
+          <td class="c"><a href="#observability">Observability and evaluation →</a></td>
+          <td class="ask">Every run traced, at least one scored evaluation, and the cost per run</td>
+          <td class="ev">One Langfuse trace per agent run. Two scored evals: <code>action_justified</code>, <code>band_coverage</code>. Tokens recorded per run.</td>
+          <td class="p">20</td>
+        </tr>
+        <tr>
+          <td class="c"><a href="#clickhouse">Using ClickHouse at scale →</a></td>
+          <td class="ask">SQL doing the heavy lifting, plenty of series, forecasts stored for later</td>
+          <td class="ev">21 port series in ClickHouse Cloud. SQL computes the intensity signals. Every forecast goes to an append-only ledger before any prescription exists.</td>
+          <td class="p">15</td>
+        </tr>
+        <tr>
+          <td class="c"><a href="#decision">Decision and impact →</a></td>
+          <td class="ask">An action a real operator would take, with the uncertainty right next to it</td>
+          <td class="ev">Each prescription carries its forecast band and ratio to last week. Live scored eval: 2 of 3 decisions justified, the third shown.</td>
+          <td class="p">15</td>
+        </tr>
+      </tbody>
+      <tfoot><tr><td colspan="4">Counts as of 2026-12-05, read from ClickHouse Cloud and the Langfuse project. Backtest numbers: the repo README and benchmarks/.</td></tr></tfoot>
+    </table>
   </div>
 </section>
 
-<section id="flow">
+<section id="quality">
   <div class="wrap">
-    <div class="kicker">How it works</div>
-    <h2>From raw telemetry to a signed prescription</h2>
-    <p class="lede">A cron feeder keeps ClickHouse current; on demand (or on schedule) the agent pipeline runs:
-    forecast → context → decide → human gate → dry-run execute. Every hop is observable.</p>
-    <div class="flow">
-      <svg viewBox="0 0 980 360" role="img" aria-label="data flow from ISC through ClickHouse, the agent pipeline, and the human gate">
-        <defs>
-          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
-          <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
-        </defs>
-        <!-- feed -->
-        <g class="fn"><rect x="14" y="20" width="180" height="58"/>
-          <text x="30" y="44">ISC DShield API</text><text class="t2" x="30" y="62">porthistory · 21 ports</text></g>
-        <g class="fn"><rect x="14" y="100" width="180" height="58"/>
-          <text x="30" y="124">cron feeder</text><text class="t2" x="30" y="142">daily 06:00 · incremental</text></g>
-        <g class="fn hl"><rect x="250" y="60" width="180" height="72"/>
-          <text x="266" y="86">ClickHouse</text><text class="t2" x="266" y="104">attacks · forecasts</text><text class="t2" x="266" y="118">intel · events</text></g>
-        <g class="fn"><rect x="14" y="180" width="180" height="58"/>
-          <text x="30" y="204">DShield intelfeed</text><text class="t2" x="30" y="222">393k labeled IPs</text></g>
-        <!-- orchestrator -->
-        <g class="fn hl"><rect x="486" y="70" width="170" height="72"/>
-          <text x="502" y="96">Orchestrator</text><text class="t2" x="502" y="114">Mistral Large 4</text><text class="t2" x="502" y="128">plans · routes · logs</text></g>
-        <!-- agents -->
-        <g class="fn"><rect x="486" y="14" width="170" height="48"/>
-          <text x="502" y="34">Forecaster agent</text><text class="t2" x="502" y="50">Timestral-123M → p10/med/p90</text></g>
-        <g class="fn"><rect x="486" y="160" width="170" height="48"/>
-          <text x="502" y="180">Context agent</text><text class="t2" x="502" y="196">ATT&amp;CK via mitre-mcp · intel</text></g>
-        <g class="fn"><rect x="486" y="224" width="170" height="48"/>
-          <text x="502" y="244">Decider agent</text><text class="t2" x="502" y="260">prescription · ask_human</text></g>
-        <!-- outputs -->
-        <g class="fn"><rect x="720" y="60" width="170" height="58"/>
-          <text x="736" y="84" style="fill:#F59E0B">Human gate</text><text class="t2" x="736" y="102">approve · reject · answer</text></g>
-        <g class="fn"><rect x="720" y="140" width="170" height="58"/>
-          <text x="736" y="164" style="fill:#3B82F6">Langfuse</text><text class="t2" x="736" y="182">trace per agent · scores</text></g>
-        <g class="fn"><rect x="720" y="220" width="170" height="58"/>
-          <text x="736" y="244">Execute (dry run)</text><text class="t2" x="736" y="262">nothing real-world unsupervised</text></g>
-        <!-- operator console -->
-        <g class="fn"><rect x="486" y="300" width="170" height="48"/>
-          <text x="502" y="320">Operator console</text><text class="t2" x="502" y="336">charts · chat · approvals</text></g>
-
-        <!-- edges -->
-        <path class="fe" d="M104,78 L104,100" marker-end="url(#ar)"/>
-        <path class="fe" d="M194,120 C225,115 225,100 250,98" marker-end="url(#ar)"/>
-        <path class="fe" d="M104,180 C104,150 200,130 250,118" marker-end="url(#ar)"/>
-        <path class="fe hot" d="M430,96 C455,96 460,100 486,102" marker-end="url(#arg)"/>
-        <path class="fe" d="M570,70 L570,62" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,142 L570,160" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,208 L570,224" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,38 C700,38 700,75 720,82" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,106 C690,106 690,95 720,92" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,184 C690,175 700,170 720,168" marker-end="url(#ar)"/>
-        <path class="fe" d="M656,248 C690,248 700,248 720,248" marker-end="url(#ar)"/>
-        <path class="fe" d="M570,272 C570,290 570,290 570,300" marker-end="url(#ar)"/>
-        <text x="14" y="330" fill="#6B7280" font-size="10" font-family="monospace">feed → store → plan → forecast → context → decide → human → dry-run → observe</text>
-      </svg>
-      <p class="cap">The cron feeder (<code>scripts/feed_clickhouse.py</code>) pulls only the days missing since the last run.
-      The console reads the same ClickHouse tables — no cache, no copy. Approvals run through the real CLI under a PTY,
-      so the human gate is the same one the jury's holdout run would hit.</p>
+    <div class="kicker">Forecast and prescription quality <span class="pts">25 pts</span></div>
+    <h2>Tested on 30 days the model never saw</h2>
+    <p class="lede"><code>eval --port 23 --holdout --days 30</code> replays 30 as-of dates, 2026-10-30 → 2026-11-28. Each forecast
+    sees only data from before its date, the same method as the jury's hidden holdout. Timestral only, no LLM, run with the
+    configuration of that time: full history, 7-day horizon. The defaults have since moved to a 3-day horizon and 90-day history.</p>
+    <div class="stats">
+      <div class="card"><div class="v">35.4%</div><h4>Mean MAPE</h4><p>Quiet weeks land at 8–25%. The mean is pulled up by the November wave.</p></div>
+      <div class="card"><div class="v">346,855</div><h4>Mean MAE, reports per day</h4><p>Scan volume is heavy-tailed, so the raw error is shown next to the percentage.</p></div>
+      <div class="card"><div class="v g">77%</div><h4>Band coverage (target 80%)</h4><p>Share of actual days that fell inside the p10–p90 band.</p></div>
     </div>
+
+    <h3 class="sub">Where the model has skill, and where it doesn't</h3>
+    <div class="tblwrap">
+      <table class="tbl">
+        <thead><tr><th>Port</th><th>MAPE</th><th>MAE vs naive "same as yesterday"</th><th>Volatility (CV)</th></tr></thead>
+        <tbody>
+          <tr><td>445 SMB</td><td>29.9%</td><td class="good">−32%</td><td>0.36</td></tr>
+          <tr><td>22 SSH</td><td>36.1%</td><td class="good">−24%</td><td>0.47</td></tr>
+          <tr><td>23 Telnet</td><td>36.3%</td><td class="good">−31%</td><td>0.83</td></tr>
+          <tr><td>80 HTTP</td><td>91.5%</td><td>−17%</td><td>1.03</td></tr>
+          <tr class="bad"><td>3389 RDP</td><td>145.6%</td><td>+14% (loses to naive)</td><td>1.23</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">Timestral-123M, full history, 7-day horizon, the same 30 as-of dates. Source: benchmarks/port-predictability.md</p>
+
+    <h3 class="sub">The misses, reported</h3>
+    <div class="stats">
+      <div class="card miss"><div class="v w">3,748,789</div><h4>15 Nov 2026, port 23</h4><p>One day at 5.9× the prior 7-day average. The forecast under-shot it: MAPE 46–53% on the as-of dates around that week.</p></div>
+      <div class="card miss"><div class="v w">+14%</div><h4>RDP loses to naive</h4><p>RDP volume swings when a few large scanners switch on and off, which past counts can't show. Known gap: the decider doesn't yet lower its confidence on volatile ports.</p></div>
+      <div class="card miss"><div class="v w">Day 2</div><h4>Where error stops improving</h4><p>Most of the skill is in day 1, and the error plateaus by day 2. The default horizon is 3 days, not 7.</p></div>
+    </div>
+
+    <h3 class="sub">Prescriptions checked before a human sees them</h3>
+    <ul class="facts">
+      <li>A deterministic guardrail re-verifies every MITRE ATT&amp;CK technique ID the decider cites through mitre-mcp. One unknown ID marks the whole proposal invalid.</li>
+      <li>The decider is instructed to escalate only when the forecast p90 peak clears 1.25× last week's average, and to cite the numbers behind the action.</li>    </ul>
   </div>
 </section>
 
-<section id="stack">
+<section id="agents">
   <div class="wrap">
-    <div class="kicker">The stack</div>
-    <h2>Four required components, each doing what it's best at</h2>
-    <p class="lede">Nothing here is decorative: each piece of the required stack carries a load-bearing part of the pipeline.</p>
+    <div class="kicker">Multi-agent design <span class="pts">25 pts</span></div>
+    <h2>Four agents, one job each, and a stop-and-ask</h2>
+    <p class="lede">Each role owns one step and hands a structured result to the next, so a bad run can be traced to the step that broke it.
+    The decider's sixth action is to stop and ask the operator a specific question.</p>
     <div class="roles">
-      <div class="role">
-        <div class="tag">Forecasting</div>
-        <h3>Timestral-123M</h3>
-        <p>Time-series foundation model. Consumes the per-port daily series straight from ClickHouse SQL
-        (<code>SELECT date, records FROM aot.attacks …</code>) and returns a p10 / median / p90 band for the horizon.
-        Every forecast is stored with <b>when it was made and which model</b> — the jury's ground rule.</p>
+      <div class="role"><div class="tag">Plans</div><h4>Orchestrator</h4><p>Mistral Large 4 plans the run and assigns each step to an agent. The plan is logged with the proposal.</p></div>
+      <div class="role"><div class="tag">Forecasts</div><h4>Forecaster</h4><p>Timestral-123M reads the port's series from ClickHouse and returns a p10 / median / p90 band. The forecast is written to the ledger first.</p></div>
+      <div class="role"><div class="tag">Gathers evidence</div><h4>Context</h4><p>ATT&amp;CK techniques via mitre-mcp, geo/ASN of top source IPs, and a SQL intensity signal: targeted, wave or mixed.</p></div>
+      <div class="role"><div class="tag">Decides</div><h4>Decider</h4><p>Picks one of <code>no_change</code>, <code>raise_alert_level</code>, <code>rate_limit_service</code>, <code>geo_or_asn_block_review</code>, <code>investigate</code>, <code>ask_human</code>.</p></div>
+      <div class="role gate"><div class="tag">Stops</div><h4>Human gate</h4><p>Approval must be typed as <code>approve &lt;id&gt;</code> in an interactive terminal; anything else is refused. Execute is a dry run.</p></div>
+    </div>
+
+    <h3 class="sub">The stop-and-ask, on a real replay</h3>
+    <ul class="facts">
+      <li class="w"><b>8 Sep 2026, port 23:</b> the p90 peak sat at 1.3× the weekly average, just over the 1.25× threshold, while the latest actual was 1.02× and the intensity signal was mixed. The decider asked, word for word: <i>"Should we raise the alert level now and pre-stage rate limiting on Telnet for the forecast bad days, or hold at current level until the next actual day confirms the elevated p90?"</i></li>
+      <li class="w"><b>19 Nov 2026, port 23:</b> it asked whether the elevated tail was leftover noise from the 15 Nov spike. The week stayed normal, so asking was the right call.</li>
+    </ul>
+
+    <div class="diag">
+      <ol class="handoff" aria-label="Handoffs in one agent run">
+        <li><b>Watcher</b><span>fresh rows in ClickHouse</span></li>
+        <li><b>Orchestrator</b><span>run plan</span></li>
+        <li><b>Forecaster</b><span>p10 / median / p90, logged to aot.forecasts</span></li>
+        <li><b>Context</b><span>ATT&amp;CK IDs, geo/ASN, intensity signal</span></li>
+        <li><b>Decider</b><span>action + reason, or a question</span></li>
+        <li><b>Guardrail</b><span>verified or invalid proposal</span></li>
+        <li class="h"><b>Human gate</b><span>typed approve, reject or answer</span></li>
+        <li><b>Execute</b><span>dry run, recorded in aot.events</span></li>
+        <li><b>Score</b><span>2 evals on the Langfuse trace</span></li>
+      </ol>
+      <p class="cap">Each box is one owner; the small line is what it hands to the next. The forecast reaches ClickHouse before any
+      prescription exists, and the human decision is recorded in <code>aot.events</code>.</p>
+    </div>
+
+    <div class="diag">
+      <pre class="mermaid" role="img" aria-label="Sequence diagram of one proposal, from the operator's request to the dry-run result">
+sequenceDiagram
+  autonumber
+  participant OP as Operator&lt;br/&gt;console / CLI
+  participant ORCH as Agent team&lt;br/&gt;Mistral Large 4
+  participant CH as ClickHouse&lt;br/&gt;aot.* tables
+  participant TS as Timestral&lt;br/&gt;123M forecaster
+  participant HG as Human gate&lt;br/&gt;typed approve
+  OP-&gt;&gt;ORCH: propose --port 23
+  ORCH-&gt;&gt;CH: SELECT daily series (SQL)
+  CH--&gt;&gt;ORCH: last 90 days × port 23
+  ORCH-&gt;&gt;TS: forecast(series, 3 days)
+  TS--&gt;&gt;ORCH: p10 / median / p90 band
+  ORCH-&gt;&gt;CH: INSERT INTO aot.forecasts
+  ORCH-&gt;&gt;ORCH: context + decide + guardrail
+  ORCH-&gt;&gt;HG: prescription + band + reason
+  HG-&gt;&gt;ORCH: typed approve + proposal id
+  ORCH-&gt;&gt;CH: decision in aot.events · dry-run execute
+  ORCH--&gt;&gt;OP: result + Langfuse trace link
+</pre>
+      <p class="cap">Step 6 is the ground rule: the forecast is stored, with its timestamp and model, before a prescription exists.
+      Step 9 only counts when typed in an interactive terminal. Step 10 is always a dry run.</p>
+    </div>
+  </div>
+</section>
+
+<section id="observability">
+  <div class="wrap">
+    <div class="kicker">Observability and evaluation <span class="pts">20 pts</span></div>
+    <h2>Every run traced, scored, and counted</h2>
+    <p class="lede">Each agent run opens one Langfuse trace. The orchestrator, forecaster, context and decider steps, the guardrail
+    and each mitre-mcp lookup are spans inside it. The console shows the trace ID on every proposal and links to it.</p>
+    <div class="stats">
+      <div class="card"><div class="v g">1 trace</div><h4>Per agent run</h4><p>Root trace <code>ahead-of-the-attack</code>, with one span per agent and one per ATT&amp;CK lookup.</p></div>
+      <div class="card"><div class="v g">2 evals</div><h4>Scored against what happened</h4><p><code>score</code> and <code>eval</code> compute <code>action_justified</code> and <code>band_coverage</code> once a week of actuals exists, store them in <code>aot.events</code> and send them to the run's trace.</p></div>
+      <div class="card"><div class="v">4.2k / 5.0k</div><h4>Median tokens per run, in / out</h4><p>Across the 5 runs traced since 1 Nov: 3.8k–13.9k input, 3.3k–11.4k output. Each proposal also stores its token count in <code>aot.events</code>.</p></div>
+      <div class="card"><div class="v">~66 s</div><h4>Wall-clock per proposal</h4><p>A full Mistral proposal for one port. The forecast-only path covered 20 fresh ports in 75 s.</p></div>
+    </div>    <div class="btns" style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn ghost" href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Open the Langfuse traces ↗</a>
+    </div>
+  </div>
+</section>
+
+<section id="clickhouse">
+  <div class="wrap">
+    <div class="kicker">Using ClickHouse at scale <span class="pts">15 pts</span></div>
+    <h2>The data lives in ClickHouse, and SQL does the math</h2>
+    <p class="lede">The agents ask ClickHouse for aggregates, not raw rows. A watcher forecasts only the ports that received fresh rows, and the forecast ledger makes re-runs idempotent.</p>
+    <div class="split">
+      <div class="tblwrap">
+        <table class="tbl">
+          <thead><tr><th>Table</th><th>Rows</th><th>Holds</th></tr></thead>
+          <tbody>
+            <tr><td>aot.attacks</td><td>30,134</td><td style="text-align:left">21 port series × ~1,434 days</td></tr>
+            <tr><td>aot.intel</td><td>586,028</td><td style="text-align:left">DShield notable IPs</td></tr>
+            <tr><td>aot.forecasts</td><td>98</td><td style="text-align:left">every forecast: model, horizon, band, time</td></tr>
+            <tr><td>aot.events</td><td>25</td><td style="text-align:left">append-only audit: proposals, approvals, answers</td></tr>
+            <tr><td>aot.ipinfo</td><td>12</td><td style="text-align:left">geo/ASN cache for top sources</td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="role">
-        <div class="tag">Reasoning</div>
-        <h3>Mistral Large 4</h3>
-        <p>Orchestrator and three sub-agents. Plans the run, interprets the forecast band against the last-7 baseline,
-        verifies ATT&amp;CK techniques via mitre-mcp, and prescribes one of six actions — including
-        <code>ask_human</code> when the band is too wide to act on.</p>
+      <pre class="code"><span class="c">-- context agent: per-source intensity, 7d vs 30d</span>
+<span class="k">SELECT</span> avg(ps) <span class="k">AS</span> per_source,
+       avg(br) <span class="k">AS</span> breadth,
+       avg(sources) <span class="k">AS</span> sources
+<span class="k">FROM</span> (
+  <span class="k">SELECT</span> records / greatest(sources, 1) <span class="k">AS</span> ps,
+         sources / greatest(targets, 1) <span class="k">AS</span> br,
+         sources
+  <span class="k">FROM</span> aot.attacks
+  <span class="k">WHERE</span> port = 23
+    <span class="k">AND</span> date &gt;= '2026-11-28'
+    <span class="k">AND</span> date &lt;  '2026-12-05'
+)</pre>
+    </div>
+    <ul class="facts" style="margin-top:22px">
+      <li>A cron feeder pulls only the days missing since the last run; the watcher runs every 5 minutes.</li>
+      <li>Per-source intensity rising while sources stay flat reads as <i>targeted</i>; rising sources read as a <i>wave</i>.</li>
+      <li>Backtests and holdout scoring read the same tables the agents use.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="decision">
+  <div class="wrap">
+    <div class="kicker">Decision and impact <span class="pts">15 pts</span></div>
+    <h2>An action an operator can take, with its range beside it</h2>
+    <p class="lede">A prescription names the action, the forecast band behind it, and the verified techniques. It waits as
+    <i>pending</i> until a person types the approval.</p>
+    <div class="split">
+      <div class="rx" aria-label="Example prescription for port 445">
+        <div class="hd"><span>Port 445 · SMB · proposal d9f0f797 · 5 Dec 2026</span><span class="st">pending approval</span></div>
+        <div class="act">raise_alert_level</div>
+        <dl>
+          <dt>peak day</dt><dd>7 Dec: p10 15,863 · median 27,141 · p90 42,139</dd>
+          <dt>vs last week</dt><dd>p90 at 1.56× the 27,047 average (escalation line: 1.25×)</dd>
+          <dt>band</dt><dd><div class="band" role="img" aria-label="Band for 7 Dec on a 0 to 45,000 scale: p10 15,863 to p90 42,139, last week's average 27,047"><span style="left:35.3%;right:6.4%"></span><i style="left:60.1%"></i></div><span style="color:var(--dim);font:11px var(--mono)">0 – 45k reports · white line = last week's average</span></dd>
+          <dt>confidence</dt><dd>medium: latest day 1.08×, intensity signal mixed</dd>
+          <dt>techniques</dt><dd>T1046, T1190, T1110, verified through mitre-mcp</dd>
+          <dt>execute</dt><dd>dry run, only after a typed approval</dd>
+        </dl>
       </div>
-      <div class="role">
-        <div class="tag">Data at scale</div>
-        <h3>ClickHouse</h3>
-        <p>5 tables: <code>attacks</code> (30k rows, 21 series), <code>forecasts</code> (every prediction with
-        timestamp + model), <code>intel</code> (393k labeled IPs), <code>events</code> (append-only audit log),
-        <code>ipinfo</code>. All aggregation — dashboards, backtests, holdout scoring — is SQL, not pandas.</p>
-      </div>
-      <div class="role">
-        <div class="tag">Observability</div>
-        <h3>Langfuse</h3>
-        <p>One trace per agent run: orchestrator plan, forecaster call, context lookups, decider reasoning,
-        and the human decision are all linked. Scores attached after backtests. The jury can replay any proposal
-        end-to-end from the trace ID shown in the console.</p>
+      <div>
+        <h3 class="sub" style="margin-top:0">Live scored eval, port 23, Mistral Large 4</h3>
+        <div class="tl">
+          <div class="row"><span class="d">5 Nov</span><span class="a">raise_alert_level</span><span class="o">Week ran elevated: peak 846k vs 643k base.</span><span class="r ok">justified</span></div>
+          <div class="row"><span class="d">12 Nov</span><span class="a">ask_human</span><span class="o">p90 at 1.57× but the latest actual at 0.8×, so it asked. The week spiked to 3.75M.</span><span class="r no">missed</span></div>
+          <div class="row"><span class="d">19 Nov</span><span class="a">ask_human</span><span class="o">Asked if the tail was noise from 15 Nov. The week stayed normal.</span><span class="r ok">justified</span></div>
+        </div>
+        <p class="src">2 of 3 justified; band coverage over the window 76%. For comparison, a fixed "p90 &gt; 1.5× last week" rule was justified 7 of 14 times in a weekly offline replay.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="sequence">
+<section class="final">
   <div class="wrap">
-    <div class="kicker">Sequence</div>
-    <h2>One proposal, step by step</h2>
-    <p class="lede">What happens between "propose 23" and a signed, dry-run prescription.</p>
-    <div class="seq">
-      <svg viewBox="0 0 900 470" role="img" aria-label="sequence diagram of one proposal run">
-        <defs>
-          <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
-          <marker id="sw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#F59E0B"/></marker>
-          <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
-        </defs>
-        <!-- actors -->
-        <g class="actor"><rect x="20" y="14" width="130" height="44"/><text x="38" y="33">Operator</text><text class="t2" x="38" y="48">console / chat</text></g>
-        <g class="actor"><rect x="200" y="14" width="130" height="44"/><text x="216" y="33">Orchestrator</text><text class="t2" x="216" y="48">Mistral Large 4</text></g>
-        <g class="actor"><rect x="380" y="14" width="130" height="44"/><text x="396" y="33">ClickHouse</text><text class="t2" x="396" y="48">aot.* tables</text></g>
-        <g class="actor"><rect x="560" y="14" width="130" height="44"/><text x="576" y="33">Timestral</text><text class="t2" x="576" y="48">123M forecaster</text></g>
-        <g class="actor"><rect x="740" y="14" width="140" height="44"/><text x="756" y="33">Human gate</text><text class="t2" x="756" y="48">approve / reject</text></g>
-        <!-- lifelines -->
-        <line class="life" x1="85" y1="58" x2="85" y2="450"/>
-        <line class="life" x1="265" y1="58" x2="265" y2="450"/>
-        <line class="life" x1="445" y1="58" x2="445" y2="450"/>
-        <line class="life" x1="625" y1="58" x2="625" y2="450"/>
-        <line class="life" x1="810" y1="58" x2="810" y2="450"/>
-        <!-- messages -->
-        <path class="msg a" d="M85,90 L265,90" marker-end="url(#sa)"/><text class="mt a" x="95" y="84">1 · propose 23</text>
-        <path class="msg" d="M265,124 L445,124" marker-end="url(#sg)"/><text class="mt" x="275" y="118">2 · SELECT daily series (SQL)</text>
-        <path class="msg" d="M445,158 L265,158" marker-end="url(#sg)"/><text class="mt" x="275" y="152">3 · 1,434 days × port 23</text>
-        <path class="msg a" d="M265,192 L625,192" marker-end="url(#sa)"/><text class="mt a" x="275" y="186">4 · forecast(series, horizon)</text>
-        <path class="msg" d="M625,226 L265,226" marker-end="url(#sg)"/><text class="mt" x="275" y="220">5 · p10 / median / p90 band</text>
-        <path class="msg" d="M265,260 L445,260" marker-end="url(#sg)"/><text class="mt" x="275" y="254">6 · INSERT INTO aot.forecasts</text>
-        <path class="msg" d="M265,294 L625,294" marker-end="url(#sg)" stroke-dasharray="0"/><text class="mt" x="275" y="288">7 · context: ATT&amp;CK + intel labels</text>
-        <path class="msg a" d="M265,328 L810,328" marker-end="url(#sa)"/><text class="mt a" x="275" y="322">8 · prescription + confidence + reason</text>
-        <path class="msg h" d="M810,362 L265,362" marker-end="url(#sw)"/><text class="mt h" x="275" y="356">9 · approve d81bdcc1 as &lt;operator&gt;</text>
-        <path class="msg" d="M265,396 L445,396" marker-end="url(#sg)"/><text class="mt" x="275" y="390">10 · event log + dry-run execute</text>
-        <path class="msg" d="M265,430 L85,430" marker-end="url(#sg)"/><text class="mt" x="95" y="424">11 · result in console + Langfuse trace</text>
-      </svg>
-      <p class="cap" style="color:var(--gray);font-size:12.5px;margin-top:14px">
-        Step 6 is the ground rule: the forecast is in ClickHouse <i>before</i> any prescription exists, with its
-        creation timestamp and model name. Step 9 is the human gate — typed with the operator's name through the real CLI.
-        Step 10 is always a dry run.</p>
-    </div>
-  </div>
-</section>
-
-<section id="honesty">
-  <div class="wrap">
-    <div class="kicker">Results, honestly</div>
-    <h2>What we measured — including the misses</h2>
-    <p class="lede">Backtested on 30 days of data the pipeline never saw during development, mirroring the jury's hidden-holdout method.</p>
-    <div class="honesty">
-      <div class="hcard">
-        <div class="v g">77%</div>
-        <h3>Band coverage</h3>
-        <p>The realized peak fell inside the p10–p90 band in 23 of 30 holdout windows. The forecaster knows when it's guessing.</p>
-      </div>
-      <div class="hcard">
-        <div class="v">346,855</div>
-        <h3>MAE (records)</h3>
-        <p>Mean absolute error on the 30-day holdout. Scan volume is heavy-tailed; we report the raw number, not a normalized one.</p>
-      </div>
-      <div class="hcard">
-        <div class="v w">2 / 3</div>
-        <h3>Scored eval justified</h3>
-        <p>Of three scored decisions, two were justified by the realized outcome. The third — an <code>ask_human</code> during the 3.75M spike week — cost the escalation. We kept it in the record and the deck.</p>
-      </div>
-      <div class="hcard">
-        <div class="v g">1 trace</div>
-        <h3>Per proposal, in Langfuse</h3>
-        <p>Every run produces one linked trace: plan → forecast → context → decide → human decision → score. Replayable by the jury from the console.</p>
-      </div>
+    <div class="kicker" style="justify-content:center">Reproduce it</div>
+    <h2>Replay a past scan wave on your machine</h2>
+    <p class="lede">The repo loads the same ISC data and runs the same agents. The holdout command scores whatever defaults are current. Apache-2.0.</p>
+    <pre class="code"><span class="k">git clone</span> https://github.com/luongnv89/ahead-of-time.git &amp;&amp; cd ahead-of-time
+<span class="k">python3.14</span> -m venv .venv &amp;&amp; source .venv/bin/activate
+<span class="k">pip install</span> mistralai langfuse chdb torch timestral pandas mcp anthropic mitre-mcp
+<span class="k">cp</span> .env.example .env                                   <span class="c"># add MISTRAL_API_KEY and LANGFUSE_* keys</span>
+<span class="k">bash</span> scripts/fetch_isc.sh                              <span class="c"># 20 ports from the ISC API</span>
+<span class="k">python</span> aot_agent_full.py load
+<span class="k">python</span> aot_agent_full.py propose --port 23 --as-of 2026-09-08  <span class="c"># the stop-and-ask replay</span>
+<span class="k">python</span> aot_agent_full.py eval --port 23 --holdout --days 30   <span class="c"># the 30-day holdout</span></pre>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">Clone the repo and run it ↗</a>
+      <a class="btn ghost" href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Inspect the Langfuse traces ↗</a>
     </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
-    <span>Ahead of Time — Montimage · hackathon build, Dec 2026</span>
+    <span>Ahead of Time · Montimage · hackathon build, Dec 2026</span>
     <a href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">GitHub</a>
     <a href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Langfuse</a>
-    <a href="https://github.com/luongnv89/ahead-of-time">Repository</a>
-    <span style="margin-left:auto">ISC DShield data · CC BY-NC-SA 4.0</span>
+    <a href="https://github.com/luongnv89/ahead-of-time/blob/main/docs/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+    
+    <span style="margin-left:auto">Code Apache-2.0 · ISC DShield data CC BY-NC-SA 4.0</span>
   </div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
+<style>
+  /* Pele theme: dark palette mapped onto pele CSS variables (pele.run/theming). */
+  .pele {
+    --pele-bg: #0B0F14;
+    --pele-fg: #E5E7EB;
+    --pele-muted: #9CA3AF;
+    --pele-line: #6B7280;
+    --pele-surface: #111827;
+    --pele-surface-alt: #1F2937;
+    --pele-border: #374151;
+    --pele-accent: #22C55E;
+    --pele-error: #F87171;
+    --pele-series-1: #38BDF8;
+    --pele-series-2: #F59E0B;
+    --pele-series-3: #22C55E;
+  }
+</style>
+<script>
+  // Pele renders synchronously; mount() adapts each diagram to its container.
+  for (const el of document.querySelectorAll('pre.mermaid')) {
+    if (typeof pele === 'undefined') break;
+    try { pele.mount(el, el.textContent); }
+    catch (e) { el.textContent = 'Diagram error: ' + e.message; }
+  }
+</script>
 </body>
 </html>
