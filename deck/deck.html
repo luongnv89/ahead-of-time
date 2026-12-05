@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ahead of Time — Ahead of Time: A Hackathon by Mistral and ClickHouse</title>
-<!-- Diagrams only: Mermaid via CDN, dark theme matching the deck palette.
+<!-- Diagrams only: Pele (pele.run, MIT) renders Mermaid syntax to SVG via CDN.
      Everything else (text, tables, placeholder frames) is offline by design:
      no external fonts or images. Screenshots stay as dashed placeholder frames. -->
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
 <style>
   :root { --bg: #0f172a; --fg: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; --good: #4ade80; --warn: #fbbf24; }
   * { box-sizing: border-box; }
@@ -31,8 +31,23 @@
     color: #64748b; font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: clamp(14px, 1.6vw, 22px); line-height: 1.5; background: rgba(30,41,59,.35); }
   .ph b { color: var(--accent); font-weight: 600; }
-  /* Mermaid diagram blocks — theme config lives ONLY in the mermaid.initialize call at the bottom */
+  /* Mermaid/pele diagram blocks — ALL diagram theming lives in the .pele rule below */
   .mer { text-align: center; }
+  .mer--compact .mermaid, .mer--compact svg { font-size: 11px; }
+  .mer--compact svg { max-height: 52vh; width: auto; max-width: 100%; }
+  .pele {
+    --pele-bg: #0f172a;
+    --pele-fg: #E5E7EB;
+    --pele-muted: #9CA3AF;
+    --pele-line: #6B7280;
+    --pele-surface: #111827;
+    --pele-surface-alt: #1F2937;
+    --pele-border: #374151;
+    --pele-accent: #38bdf8;
+    --pele-error: #f87171;
+    --pele-font: ui-monospace, "SF Mono", Menlo, monospace;
+    --pele-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
   .mer .mermaid { display: inline-block; text-align: left; }
   .mer svg { max-width: 100%; height: auto; }
   .mer .fallback { display: none; color: #64748b; font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -62,8 +77,11 @@
   .chart svg { max-width: 100%; height: auto; }
   @media print {
     @page { size: 13.333in 7.5in; margin: 0; }
-    .slide { display: flex !important; width: 13.333in; height: 7.5in; overflow: hidden; page-break-after: always; break-after: page; }
+    html, body { margin: 0; height: auto; }
+    .slide { display: flex !important; width: 13.333in; height: 7.5in; overflow: hidden; }
+    .slide:not(:last-child) { page-break-after: always; break-after: page; }
     .counter { display: none; }
+    #counter + script, script { display: none; }
   }
 </style>
 </head>
@@ -88,12 +106,15 @@
   <aside class="notes">One person, one pain: a network operator watching DShield/ISC numbers sees scanning activity rise — but the public data lags. Nobody asks the system: what is coming next week, and what should I do about it? The demo uses 21 port series (SANS ISC porthistory: 21,22,23,25,80,110,111,135,137,139,143,443,445,5432,3306,3389,5900,27017,8080,53,1433 — datasets/isc_port_*.csv), ~1,434 days each, loaded as 30,134 rows in ClickHouse Cloud aot.attacks.</aside>
 </section>
 
-<!-- Slide 3: architecture — Mermaid flowchart, left to right in spine order -->
+<!-- Slide 3: architecture — Mermaid flowcharts, left to right in spine order + system topology -->
 <section class="slide">
   <p class="kicker">Architecture</p>
   <h2>Four resources, one pipeline, a human at the gate</h2>
-  <div class="mer">
-    <pre class="mermaid">
+  <div class="bmtabs">
+    <div class="bmtab" style="flex:1.1;">
+      <h3>Flow — in spine order</h3>
+      <div class="mer mer--compact">
+        <pre class="mermaid">
 flowchart LR
   subgraph C1["1 COLLECT"]
     ISC["ISC API<br/>21 port series"] --> CH[("ClickHouse Cloud<br/>aot.attacks · aot.intel<br/>aot.forecasts · aot.events")]
@@ -120,10 +141,54 @@ flowchart LR
   EXE --> SCORE
   LF(["Langfuse — one trace per run:<br/>latency, tokens, cost + 2 scored evals"])
   SCORE -. traced .-> LF
-    </pre>
-    <p class="fallback">Diagram needs network (Mermaid CDN). Fallback read: ISC → ClickHouse Cloud → fresh-data trigger → Timestral forecast → Mistral prescription → operator gate → dry-run execute → score; every phase traced in Langfuse.</p>
+        </pre>
+        <p class="fallback">Diagram needs network (Pele CDN). Fallback read: ISC → ClickHouse Cloud → fresh-data trigger → Timestral forecast → Mistral prescription → operator gate → dry-run execute → score; every phase traced in Langfuse.</p>
+      </div>
+    </div>
+    <div class="bmtab">
+      <h3>System topology — where everything lives</h3>
+      <div class="mer mer--compact">
+        <pre class="mermaid">
+flowchart TB
+  subgraph SRC["Data sources"]
+    ISC["ISC events API<br/>ports · vessels · ETA"]
+  end
+  subgraph CLOUD["ClickHouse Cloud"]
+    METRICS[("aot.metrics")]
+    EVENTS[("aot.events")]
+    FORECASTS[("aot.forecasts")]
+    PROPOSALS[("aot.proposals")]
+  end
+  subgraph AGENTS["Agents"]
+    FEED["feed_clickhouse.py<br/>trigger watcher"]
+    TS["Timestral-123M<br/>forecast"]
+    ML["Mistral Large 4<br/>prescribe"]
+  end
+  subgraph OPS["Operator"]
+    DASH["Dashboard console"]
+    GATE{"Human approval<br/>gate"}
+  end
+  LF["Langfuse<br/>traces · scores"]
+  ISC -->|ingest| FEED
+  FEED --> METRICS
+  METRICS --> TS
+  TS --> FORECASTS
+  FORECASTS --> ML
+  ML --> PROPOSALS
+  FORECASTS -->|history + forecast| DASH
+  PROPOSALS -->|2-3 options| DASH
+  DASH --> GATE
+  GATE -->|approve + execute| EVENTS
+  FEED -.-> LF
+  TS -.-> LF
+  ML -.-> LF
+  DASH -.-> LF
+        </pre>
+        <p class="fallback">Fallback read: ISC events API → feed_clickhouse.py → ClickHouse tables (metrics/forecasts/proposals/events) → Timestral → Mistral → dashboard console → human approval gate → events; Langfuse observes feed, forecast, prescribe and dashboard.</p>
+      </div>
+    </div>
   </div>
-  <aside class="notes">Read left to right in spine order, one resource per job. 1 Collect: ISC data lands in ClickHouse Cloud — the data lives in ClickHouse and SQL does the aggregation (aot.attacks, aot.intel, aot.ipinfo). 2 Forecast: fresh data in ClickHouse triggers Timestral; every forecast is logged to the aot.forecasts ledger with model + timestamp. 3 Prescribe: Mistral Large 4 agents turn forecast + ATT&CK context (mitre-mcp, geo/ASN) into an operator prescription — or stop and ask (ask_human). 4 Human decision: the operator approves or rejects at a TTY gate; the decision is recorded in aot.events. 5 Execute: approved decisions run dry-run only. 6 Learn: score prediction vs actual; evals in Langfuse. A deterministic guardrail re-verifies every ATT&CK technique ID through mitre-mcp — invalid IDs make the proposal invalid.</aside>
+  <aside class="notes">Read left to right in spine order, one resource per job. 1 Collect: ISC data lands in ClickHouse Cloud — the data lives in ClickHouse and SQL does the aggregation (aot.attacks, aot.intel, aot.ipinfo). 2 Forecast: fresh data in ClickHouse triggers Timestral; every forecast is logged to the aot.forecasts ledger with model + timestamp. 3 Prescribe: Mistral Large 4 agents turn forecast + ATT&CK context (mitre-mcp, geo/ASN) into an operator prescription — or stop and ask (ask_human). 4 Human decision: the operator approves or rejects at a TTY gate; the decision is recorded in aot.events. 5 Execute: approved decisions run dry-run only. 6 Learn: score prediction vs actual; evals in Langfuse. A deterministic guardrail re-verifies every ATT&CK technique ID through mitre-mcp — invalid IDs make the proposal invalid. Second diagram, the system topology: WHERE everything lives — data sources feed ClickHouse tables (metrics, forecasts, proposals, events), the agent tier (feed watcher, Timestral-123M, Mistral Large 4) reads and writes those tables, the operator console + approval gate sit on top, and Langfuse observes every component with traces and scores.</aside>
 </section>
 
 <!-- Slide 4: phase 1 collect — ClickHouse storage + Langfuse tracing -->
@@ -187,7 +252,7 @@ flowchart LR
   <h2>The dashboard walks the operator through a run</h2>
   <div class="bmtabs">
     <div class="bmtab" style="flex:1.1;">
-      <ul style="font-size:clamp(18px,1.9vw,28px);">
+      <ul style="font-size:clamp(15px,1.55vw,23px);">
         <li>History graph + <span class="accent">Run forecast</span> button</li>
         <li>Step-by-step progress: read → plan → forecast → log → context → decide → gate</li>
         <li>Dataflow strip lights up: ISC → ClickHouse → Timestral → Context → Decider → human gate</li>
@@ -389,50 +454,17 @@ sequenceDiagram
 
 <div class="counter" id="counter"></div>
 <script>
-  /* ---- Mermaid theme: ALL diagram theming lives in this one block. ----
-     Dark theme matched to the deck palette: bg #0f172a, accent #38bdf8,
-     good #4ade80, warn #fbbf24. Swap here if a different palette arrives. */
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'loose',
-    theme: 'base',
-    themeVariables: {
-      background: '#0f172a',
-      primaryColor: '#1e293b',
-      primaryTextColor: '#f8fafc',
-      primaryBorderColor: '#38bdf8',
-      lineColor: '#38bdf8',
-      secondaryColor: '#334155',
-      tertiaryColor: '#1e293b',
-      textColor: '#cbd5e1',
-      clusterBkg: '#1e293b',
-      clusterBorder: '#334155',
-      edgeLabelBackground: '#0f172a',
-      nodeBorder: '#38bdf8',
-      signalColor: '#38bdf8',
-      signalTextColor: '#cbd5e1',
-      actorBkg: '#1e293b',
-      actorBorder: '#38bdf8',
-      actorTextColor: '#f8fafc',
-      noteBkgColor: '#1e293b',
-      noteTextColor: '#cbd5e1',
-      noteBorderColor: '#fbbf24'
-    },
-    flowchart: { htmlLabels: true, useMaxWidth: false },
-    sequence: { useMaxWidth: false, width: 210 },
-    fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
-    fontSize: 14
+  /* ---- Diagram theme: ALL diagram theming lives in the .pele CSS rule above.
+     Dark palette mapped for Pele: bg #0f172a, accent #38bdf8. Swap there if the palette changes. ---- */
+  document.querySelectorAll('pre.mermaid').forEach(function (el) {
+    try { pele.mount(el, el.textContent); }
+    catch (e) {
+      el.textContent = 'Diagram error: ' + e.message;
+      var fb = el.parentElement.querySelector('.fallback');
+      if (fb) fb.style.display = 'block';
+    }
   });
-  mermaid.run({ querySelector: '.mermaid' })
-    .then(function () { document.title = 'deck:mermaid-ready'; })
-    .catch(function (e) {
-      document.querySelectorAll('.mermaid').forEach(function (el) {
-        el.style.display = 'none';
-        var fb = el.parentElement.querySelector('.fallback');
-        if (fb) fb.style.display = 'block';
-      });
-      document.title = 'deck:mermaid-failed';
-    });
+  document.title = 'deck:pele-ready';
 
   (function () {
     var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));

@@ -13,7 +13,7 @@ Operators watch DShield numbers rise — but the data lags. Nobody asks: what co
 
 ## Slide 3 — Four resources, one pipeline, a human at the gate
 Time: 30 s
-Read the diagram left to right — that's the spine. Phase 1: ISC data is collected into ClickHouse Cloud; the data lives there and SQL does the aggregation. Phase 2: fresh data in ClickHouse triggers Timestral forecasting, logged to the forecast ledger. Phase 3: Mistral Large 4 agents — context plus decider — turn forecast and MITRE ATT&CK context into a prescription, or stop and ask. Phase 4: a human approves at a TTY gate. Phase 5: dry-run execute, decision recorded in aot.events. Phase 6: score. Every phase traced in Langfuse.
+Read the diagram left to right — that's the spine. Phase 1: ISC data is collected into ClickHouse Cloud; the data lives there and SQL does the aggregation. Phase 2: fresh data in ClickHouse triggers Timestral forecasting, logged to the forecast ledger. Phase 3: Mistral Large 4 agents — context plus decider — turn forecast and MITRE ATT&CK context into a prescription, or stop and ask. Phase 4: a human approves at a TTY gate. Phase 5: dry-run execute, decision recorded in aot.events. Phase 6: score. Every phase traced in Langfuse. The second diagram is the system topology — where everything LIVES: ISC feeds ClickHouse tables (metrics, forecasts, proposals, events), the agent tier reads and writes those tables, the operator console and approval gate sit on top, and Langfuse observes every component.
 
 ## Slide 4 — The data lives in ClickHouse — SQL does the aggregation
 Time: 20 s
