@@ -1,46 +1,92 @@
-# Full agent with mitre-mcp: run sheet (aot_agent_full.py)
+# ahead-of-time
 
-Tested by Sage on 2026-12-04 (Linux, Python 3.14, mitre-mcp 0.4.0, mcp 2.3.0, chdb 4.5.1, Timestral-123M), everything except the live Mistral call and Langfuse export (no keys here).
+**Forecast botnet activity, then prescribe the operator action — with a human in the loop.**
 
-## What's new vs aot_agent.py
-1. **Real mitre-mcp**, not a stub. The agent gets 3 mitre-mcp tools (look up a technique by ID, list techniques for a tactic, list techniques a mitigation covers) through MCP over HTTP.
-2. **Guardrail re-checks every ATT&CK ID through mitre-mcp.** An ID that doesn't exist makes the proposal `invalid` (tested: `T9999` rejected, `T1110.001` → "Password Guessing" accepted). Also rejects unknown actions and reasons with no number.
-3. **`--as-of DATE`**: replay any past day. The forecast only sees data before that date.
-4. **`score <id>`**: once 7 days of actuals exist after as-of, checks whether the action was justified and pushes 2 Langfuse scores: `action_justified` (1/0) and `band_coverage`.
-   Rule: a week is *elevated* if its peak is >25% above the previous week's average; the action is justified if it escalated exactly when the week was elevated.
-5. **`eval`**: replay many dates in one go and print the hit rate; `--repeat 5` also reports consistency.
-6. **Approval is stricter**: interactive terminal only, and you retype `approve <id>`. The `--yes` test flag is gone.
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-## Setup (once, ~10 min)
+Built for the **Ahead of Time** hackathon (Mistral × ClickHouse, Paris, Dec 5 2026). One agent
+forecasts internet scan/botnet activity with **Timestral** (zero-shot, straight from data),
+**Mistral Large 4** turns the forecast into an operator prescription (geo/ASN block review,
+ATT&CK-mapped), and **a human approves** before anything happens. Every forecast and agent run
+is traced in **Langfuse**; data lives in **ClickHouse**.
+
+## What it does
+
+1. **Load** SANS ISC (DShield) daily attack counts into ClickHouse (`chdb`, embedded).
+2. **Propose** — Timestral forecasts the next week with quantile bands; the agent checks MITRE
+   ATT&CK IDs live via mitre-mcp (invalid IDs make the proposal invalid) and writes a
+   prescription: the action, its uncertainty, and the evidence.
+3. **Approve / reject** — interactive only; you retype `approve <id>`. There is no auto-approve.
+4. **Execute** — dry run only. Nothing touches the real world.
+5. **Score** — once a week of actuals exists, `score` checks whether the action was justified
+   and pushes Langfuse scores (`action_justified`, `band_coverage`).
+6. **Eval** — replay many dates, print the hit rate; `--repeat 5` reports consistency.
+
+## Quick start (< 5 min)
+
 ```bash
-cd ~/aot && source .venv/bin/activate
-pip install mcp mitre-mcp anthropic  # plus what you already have: torch timestral pandas chdb mistralai langfuse
-mitre-mcp --http --port 8000         # terminal 2; first run downloads ATT&CK data to ~/.cache/mitre-mcp
-```
-Keys go in a `.env` file next to the script (never in chat): `MISTRAL_API_KEY` and/or `ANTHROPIC_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL=https://cloud.langfuse.com` (`LANGFUSE_HOST` also works). The script loads it at start; a variable already exported in the shell takes precedence. With both LLM keys set, Mistral is used unless you pass `--llm anthropic` (or set `LLM_PROVIDER=anthropic`); `ANTHROPIC_MODEL` defaults to `claude-opus-5-5`.
-
-## Run
-```bash
+git clone https://github.com/luongnv89/ahead-of-time.git && cd ahead-of-time
+python3.14 -m venv .venv && source .venv/bin/activate
+pip install mistralai langfuse chdb torch timestral pandas mcp
+cp .env.example .env    # add MISTRAL_API_KEY, LANGFUSE_* keys; never commit .env
 python aot_agent_full.py load
-python aot_agent_full.py propose --port 23 --as-of 2026-09-08 --offline   # plumbing: real mitre-mcp, no Mistral
-python aot_agent_full.py propose --port 23 --as-of 2026-09-08             # the real agent
-python aot_agent_full.py approve <id> --by Luong                          # retype "approve <id>"
-python aot_agent_full.py execute <id>                                     # dry run
-python aot_agent_full.py score <id>                                       # justified? → Langfuse
-python aot_agent_full.py log
+python aot_agent_full.py propose --port 23 --offline    # plumbing test, no LLM needed
+python aot_agent_full.py propose --port 23              # the real agent
 ```
 
-## Baseline to beat (offline rule, real data, tested here)
-`eval --port 23 --from 2026-08-24 --to 2026-11-23 --every 7 --offline` (14 weekly dates, ~40 s on CPU):
-- the fixed rule ("escalate if forecast p90 > 1.5 × last week's average") was **justified 7/14**;
-- the forecast band covered 70% of actual days on these volatile weeks.
+Optional ATT&CK verification (used by `propose`): run `mitre-mcp --http --port 8000` in a
+second terminal (first run downloads the ATT&CK cache).
 
-**Run the same `eval` without `--offline` on Saturday.** If Mistral Large 4 beats 7/14, that's your strongest slide line: "a fixed threshold gets 7 of 14 weeks right; the agent gets N." If it doesn't, say so honestly and show where it fails: judges respect that.
-Then `eval ... --repeat 5` on 3–4 dates for the consistency number.
+## Usage example
 
-## Demo moment
-- Replay **8 Sep** (just before the September wave): forecast → the agent's call → ATT&CK IDs verified live by mitre-mcp → approve → dry run → `score` shows what really happened next (peak 805,788 vs a 514,846 average: an elevated week).
-- Then open the trace in Langfuse: the mitre-mcp calls appear as tool spans, with the scores attached.
+```bash
+# Replay a past day: forecast only sees data before that date
+python aot_agent_full.py propose --port 23 --as-of 2026-09-08
 
-## If mitre-mcp is down
-The script exits with a clear message ("cannot reach mitre-mcp ... start it with ..."). Start it again; cache makes restart < 2 s.
+# Human decides (interactive; retype "approve <id>")
+python aot_agent_full.py approve <id> --by your-name
+
+# Dry run, then score against what actually happened
+python aot_agent_full.py execute <id>
+python aot_agent_full.py score <id>
+
+# Backtest over a window
+python aot_agent_full.py eval --port 23 --from 2026-08-24 --to 2026-11-23 --every 7
+```
+
+## Measured backtest (baseline to beat)
+
+`eval --port 23 --from 2026-08-24 --to 2026-11-23 --every 7 --offline` (14 weekly dates,
+~40 s on CPU, real data):
+
+- Fixed rule ("escalate if forecast p90 > 1.5 × last week's average"): **justified 7/14**.
+- Forecast band covered 70% of actual days on these volatile weeks.
+- Demo replay: 8 Sep 2026 — the week before a scan wave; actual peak 805,788 vs a 514,846
+  weekly average.
+
+## Project structure
+
+```
+aot_agent_full.py    # the only entry point: load/propose/approve/reject/execute/score/eval/log
+datasets/            # SANS ISC daily counts, ports 22/23/3389/445 + total, 2023-01-01 → 2026-12-04
+docs/                # changelog, readiness checklist
+AGENTS.md            # agent instructions: commands, constraints, done-when
+```
+
+`aot.chdb/` (local ClickHouse store) is regenerable via `load` and gitignored.
+
+## Data & licenses
+
+- Attack data: SANS ISC / DShield, `https://isc.sans.edu/api/porthistory/<port>` — CC BY-NC-SA 4.0.
+- Code: Apache-2.0 (see [LICENSE](LICENSE)).
+- Models: Timestral weights (Mistral) and LLM usage are subject to their own terms.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Acknowledgments
+
+Built at the Ahead of Time hackathon by Mistral, ClickHouse, Langfuse and LibreChat
+(partners); data courtesy of SANS Internet Storm Center / DShield.

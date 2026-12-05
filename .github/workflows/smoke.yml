@@ -1,0 +1,23 @@
+name: smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install deps
+        run: pip install mistralai langfuse chdb pandas
+      - name: Entry point help
+        run: python aot_agent_full.py --help
+      - name: Load datasets into chdb
+        run: python aot_agent_full.py load
+      - name: Offline propose (plumbing, no LLM)
+        run: python aot_agent_full.py propose --port 23 --offline

@@ -1,0 +1,26 @@
+[project]
+name = "ahead-of-time"
+version = "0.1.0"
+description = "Timestral forecast -> Mistral agent prescription -> human approval. Ahead of Time hackathon (Mistral x ClickHouse, Paris, Dec 2026)."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.14"
+dependencies = [
+    "mistralai",
+    "langfuse",
+    "chdb",
+    "torch",
+    "timestral",
+    "pandas",
+    "mcp",
+]
+
+[project.scripts]
+aot = "aot_agent_full:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["aot_agent_full"]
