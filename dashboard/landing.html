@@ -334,36 +334,31 @@ sequenceDiagram
   </div>
 </footer>
 
-<script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-  mermaid.initialize({
-    startOnLoad: true,
-    // Theme config isolated here — swap the palette (e.g. a future Piel theme) in this one block.
-    theme: 'base',
-    themeVariables: {
-      darkMode: true,
-      background: '#0B0F14',
-      primaryColor: '#0B0F14',
-      primaryBorderColor: '#374151',
-      primaryTextColor: '#E5E7EB',
-      lineColor: '#9CA3AF',
-      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: '13px',
-      actorBkg: '#0B0F14',
-      actorBorder: '#374151',
-      actorTextColor: '#E5E7EB',
-      signalColor: '#D1D5DB',
-      signalTextColor: '#D1D5DB',
-      labelBoxBkgColor: '#0B0F14',
-      labelBoxBorderColor: '#374151',
-      labelTextColor: '#E5E7EB',
-      noteBkgColor: '#111827',
-      noteBorderColor: '#374151',
-      noteTextColor: '#9CA3AF'
-    },
-    flowchart: { curve: 'basis', useMaxWidth: true },
-    sequence: { useMaxWidth: true, mirrorActors: false }
-  });
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
+<style>
+  /* Pele theme — dark palette mapped onto pele CSS variables (pele.run/theming).
+     Swap this block to re-theme every diagram without touching the markup. */
+  .pele {
+    --pele-bg: #0B0F14;
+    --pele-fg: #E5E7EB;
+    --pele-muted: #9CA3AF;
+    --pele-line: #6B7280;
+    --pele-surface: #111827;
+    --pele-surface-alt: #1F2937;
+    --pele-border: #374151;
+    --pele-accent: #22C55E;
+    --pele-error: #F87171;
+    --pele-series-1: #38BDF8;
+    --pele-series-2: #F59E0B;
+    --pele-series-3: #22C55E;
+  }
+</style>
+<script>
+  // Pele renders synchronously; mount() adapts each diagram to its container.
+  for (const el of document.querySelectorAll('pre.mermaid')) {
+    try { pele.mount(el, el.textContent); }
+    catch (e) { el.textContent = 'Diagram error: ' + e.message; }
+  }
 </script>
 </body>
 </html>
