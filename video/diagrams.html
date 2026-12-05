@@ -8,11 +8,11 @@
   shots 06–11 proposal lifecycle). Reuse on landing page / deck for consistency.
 
   Diagram source lives in video/storyboard.md ("Diagram sources" section) — keep the
-  two in sync. Theme config is isolated in the single mermaid.initialize() block at
+  two in sync. Theme config is isolated in the single Pele CSS-variable block at
   the bottom of this file; if the real "piel" library link is ever supplied, swap
   only that block (theme) — the diagram markup stays.
 -->
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
 <style>
   /* Project palette: bg #0f172a · accent #38bdf8 · good #4ade80 · warn #fbbf24 · bad #f87171 */
   :root{
@@ -136,26 +136,66 @@ sequenceDiagram
     LF-->>OP: decision trace link
     </pre>
   </section>
+  <section>
+    <h2>System topology — where everything lives</h2>
+    <pre class="mermaid">
+flowchart TB
+  subgraph SRC["Data sources"]
+    ISC["ISC events API&lt;br/&gt;ports · vessels · ETA"]
+  end
+  subgraph CLOUD["ClickHouse Cloud"]
+    METRICS[("aot.metrics")]
+    EVENTS[("aot.events")]
+    FORECASTS[("aot.forecasts")]
+    PROPOSALS[("aot.proposals")]
+  end
+  subgraph AGENTS["Agents"]
+    FEED["feed_clickhouse.py&lt;br/&gt;trigger watcher"]
+    TS["Timestral-123M&lt;br/&gt;forecast"]
+    ML["Mistral Large 4&lt;br/&gt;prescribe"]
+  end
+  subgraph OPS["Operator"]
+    DASH["Dashboard console"]
+    GATE{"Human approval&lt;br/&gt;gate"}
+  end
+  LF["Langfuse&lt;br/&gt;traces · scores"]
+  ISC -->|ingest| FEED
+  FEED --> METRICS
+  METRICS --> TS
+  TS --> FORECASTS
+  FORECASTS --> ML
+  ML --> PROPOSALS
+  FORECASTS -->|history + forecast| DASH
+  PROPOSALS -->|2-3 options| DASH
+  DASH --> GATE
+  GATE -->|approve + execute| EVENTS
+  FEED -.-> LF
+  TS -.-> LF
+  ML -.-> LF
+  DASH -.-> LF
+    </pre>
+  </section>
 </main>
 
 <script>
-  /* ==== THEME CONFIG — isolated on purpose (single place to swap, e.g. for piel) ==== */
-  mermaid.initialize({
-    startOnLoad: true,
-    theme: "dark",
-    themeVariables: {
-      /* project palette */
-      background: "#0f172a",
-      primaryColor: "#1e293b",
-      primaryBorderColor: "#38bdf8",
-      primaryTextColor: "#e2e8f0",
-      lineColor: "#94a3b8",
-      fontFamily: "-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif",
-      fontSize: "15px"
-    },
-    flowchart: { curve: "basis", useMaxWidth: true },
-    sequence: { useMaxWidth: true, actorFontSize: 14, messageFontSize: 13 }
-  });
+  /* ==== PELE THEME — CSS variables on .pele (pele.run/theming). Single place to re-theme. ==== */
+  for (const el of document.querySelectorAll('pre.mermaid')) {
+    try { pele.mount(el, el.textContent); }
+    catch (e) { el.textContent = 'Diagram error: ' + e.message; }
+  }
 </script>
+<style>
+  .pele {
+    --pele-bg: #0f172a;
+    --pele-fg: #E5E7EB;
+    --pele-muted: #94A3B8;
+    --pele-line: #6B7280;
+    --pele-surface: #111827;
+    --pele-surface-alt: #1F2937;
+    --pele-border: #374151;
+    --pele-accent: #38bdf8;
+    --pele-error: #f87171;
+  }
+</style>
 </body>
 </html>

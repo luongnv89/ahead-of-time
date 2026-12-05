@@ -116,25 +116,76 @@ sequenceDiagram
     LF-->>OP: decision trace link
 ```
 
-### Theme init (isolated in diagrams.html — the only place to swap)
+### Diagram 3 — system topology (where everything lives) — `flowchart TB`
+
+```mermaid
+flowchart TB
+  subgraph SRC["Data sources"]
+    ISC["ISC events API<br/>ports · vessels · ETA"]
+  end
+  subgraph CLOUD["ClickHouse Cloud"]
+    METRICS[("aot.metrics")]
+    EVENTS[("aot.events")]
+    FORECASTS[("aot.forecasts")]
+    PROPOSALS[("aot.proposals")]
+  end
+  subgraph AGENTS["Agents"]
+    FEED["feed_clickhouse.py<br/>trigger watcher"]
+    TS["Timestral-123M<br/>forecast"]
+    ML["Mistral Large 4<br/>prescribe"]
+  end
+  subgraph OPS["Operator"]
+    DASH["Dashboard console"]
+    GATE{"Human approval<br/>gate"}
+  end
+  LF["Langfuse<br/>traces · scores"]
+  ISC -->|ingest| FEED
+  FEED --> METRICS
+  METRICS --> TS
+  TS --> FORECASTS
+  FORECASTS --> ML
+  ML --> PROPOSALS
+  FORECASTS -->|history + forecast| DASH
+  PROPOSALS -->|2-3 options| DASH
+  DASH --> GATE
+  GATE -->|approve + execute| EVENTS
+  FEED -.-> LF
+  TS -.-> LF
+  ML -.-> LF
+  DASH -.-> LF
+```
+
+Complements Diagram 1: Diagram 1 shows data FLOW over time (6 phases); Diagram 3 shows where
+each piece LIVES (ISC → ClickHouse tables → agents → operator gate; Langfuse observes every step).
+
+### Theme init — Pele (pele.run), isolated in diagrams.html — the only place to swap
+
+Diagram sources are plain `<pre class="mermaid">` blocks (Mermaid 12 syntax). Pele renders them
+to SVG at load:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js"></script>
+```
 
 ```js
-mermaid.initialize({
-  startOnLoad: true,
-  theme: "dark",
-  themeVariables: {
-    /* project palette */
-    background: "#0f172a",
-    primaryColor: "#1e293b",
-    primaryBorderColor: "#38bdf8",
-    primaryTextColor: "#e2e8f0",
-    lineColor: "#94a3b8",
-    fontFamily: "-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif",
-    fontSize: "15px"
-  },
-  flowchart: { curve: "basis", useMaxWidth: true },
-  sequence: { useMaxWidth: true, actorFontSize: 14, messageFontSize: 13 }
-});
+for (const el of document.querySelectorAll('pre.mermaid')) {
+  try { pele.mount(el, el.textContent); }
+  catch (e) { el.textContent = 'Diagram error: ' + e.message; }
+}
+```
+
+```css
+.pele {
+  --pele-bg: #0f172a;
+  --pele-fg: #E5E7EB;
+  --pele-muted: #94A3B8;
+  --pele-line: #6B7280;
+  --pele-surface: #111827;
+  --pele-surface-alt: #1F2937;
+  --pele-border: #374151;
+  --pele-accent: #38bdf8;
+  --pele-error: #f87171;
+}
 ```
 
 ## Recording notes

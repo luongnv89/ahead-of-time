@@ -16,6 +16,7 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 
 ## Recommended record order
 1 → 2 → 3 → 4 (easy/static-ish) → 5, 9, 12 (slides/diagrams) → THEN live run: 6 → 7 → 8 → 10 → 11 → 13.
+(Segment 05 grew to ~20 s: Diagram 1 dataflow + Diagram 3 topology; if the total slips past 4:40, drop the Diagram 3 beat.)
 (The live approve in 10 must precede the audit query in 11; the Langfuse trace in 07 must be of the run in 06.)
 
 ---
@@ -45,9 +46,10 @@ Shots follow the phase spine: `1 Collect · 2 Forecast · 3 Prescribe · 4 Human
 - [ ] Optional console query: `SELECT count() FROM aot.forecasts;` (ledger size; 96+ at time of writing)
 - [ ] Overlay (edit): `verified: 20/20 fresh ports in 75 s · second run: no-op`
 
-## Segment 05 — 00:55–01:12 — Architecture diagram
+## Segment 05 — 00:55–01:15 — Architecture + topology diagrams
 - [ ] Full-screen `video/diagrams.html` → Diagram 1 (Mermaid flowchart, the 6-phase dataflow; render-verified)
-- [ ] Hold ~15 s, pan slowly left→right
+- [ ] Scroll down → Diagram 3 (system topology — where everything lives: ISC → ClickHouse tables → agents → human gate, Langfuse observing); ~5 s
+- [ ] Hold ~15 s total, pan slowly left→right
 - [ ] Every node labeled with sponsor tech: ClickHouse Cloud, Timestral, Mistral Large 4, Langfuse
 - [ ] Hide bookmarks bar / browser chrome (full-screen the browser window, e.g. Cmd+Ctrl+F)
 
