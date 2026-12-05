@@ -9,6 +9,7 @@ dependencies = [
     "mistralai",
     "langfuse",
     "chdb",
+    "clickhouse-connect",
     "torch",
     "timestral",
     "pandas",
