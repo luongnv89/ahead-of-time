@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Layer 1: observed scan history — three ascending daily-count bars (#FAFAFA) -->
+  <path d="M8,48 H18 V58 H8 Z M27,40 H37 V58 H27 Z M46,32 H56 V58 H46 Z" fill="#FAFAFA"/>
+  <!-- Layer 2: the forecast segment above the latest bar, held by a 2-unit gap (#00FF41) -->
+  <path d="M46,16 H56 V26 H46 Z" fill="#00FF41"/>
+</svg>

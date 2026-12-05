@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — forecast → prescription, under human control</title>
+<style>
+:root{
+  --black:#000; --white:#FFF; --gray:#6B7280; --green:#22C55E;
+  --surface:#0A0A0A; --line:#1F1F1F; --line2:#2E2E2E;
+  --danger:#EF4444; --warn:#F59E0B; --info:#3B82F6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--black);scroll-behavior:smooth}
+body{background:var(--black);color:var(--white);font:15px/1.6 var(--sans)}
+a{color:var(--white)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+/* nav */
+nav{position:sticky;top:0;background:rgba(0,0,0,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:10}
+nav .wrap{display:flex;align-items:center;gap:12px;padding:12px 24px}
+nav img{height:26px}
+nav .brand{font:600 15px var(--sans)}
+nav .links{margin-left:auto;display:flex;gap:14px;font-size:13px}
+nav .links a{color:var(--gray);text-decoration:none}
+nav .links a:hover{color:var(--white)}
+nav .cta{font:600 12.5px var(--sans);padding:6px 14px;border-radius:4px;background:var(--white);color:var(--black);text-decoration:none}
+nav .cta:hover{background:var(--green)}
+
+/* hero */
+.hero{padding:80px 0 56px;text-align:center;border-bottom:1px solid var(--line)}
+.hero .eyebrow{color:var(--green);font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.14em;margin-bottom:16px}
+.hero h1{font:700 clamp(30px,5vw,52px)/1.12 var(--sans);letter-spacing:-.02em;max-width:840px;margin:0 auto 18px}
+.hero h1 em{font-style:normal;color:var(--green)}
+.hero p{color:#D1D5DB;max-width:680px;margin:0 auto 30px;font-size:16px}
+.hero .stack{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:34px}
+.hero .stack span{font:600 12px var(--mono);border:1px solid var(--line2);border-radius:20px;padding:6px 14px;color:var(--gray)}
+.hero .stack span b{color:var(--white)}
+.hero .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{font:600 14px var(--sans);padding:11px 22px;border-radius:5px;text-decoration:none;border:1px solid var(--white)}
+.btn.primary{background:var(--white);color:var(--black)}
+.btn.primary:hover{background:var(--green);border-color:var(--green)}
+.btn.ghost{color:var(--white);background:transparent;border-color:var(--line2)}
+.btn.ghost:hover{border-color:var(--gray)}
+.hero .note{color:var(--gray);font-size:12px;margin-top:18px;font-family:var(--mono)}
+
+/* sections */
+section{padding:64px 0;border-bottom:1px solid var(--line)}
+section h2{font:700 26px var(--sans);letter-spacing:-.01em;margin-bottom:6px}
+section .lede{color:var(--gray);max-width:720px;margin-bottom:30px}
+.kicker{color:var(--green);font:600 11.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+
+/* problem cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:8px;padding:20px;background:var(--surface)}
+.card h3{font:600 15px var(--sans);margin-bottom:8px}
+.card p{color:var(--gray);font-size:13.5px}
+.card .big{font:700 28px var(--mono);color:var(--green);margin-bottom:6px}
+.card.warn .big{color:var(--warn)}
+
+/* dataflow */
+.flow{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
+.flow svg{min-width:900px;width:100%;height:auto;display:block}
+.fn rect{fill:var(--black);stroke:var(--line2);rx:6}
+.fn text{fill:var(--white);font:11.5px var(--mono)}
+.fn .t2{fill:var(--gray);font-size:9.5px}
+.fn.hl rect{stroke:var(--green)}
+.fn.hl text:first-of-type{fill:var(--green)}
+.fe{stroke:var(--line2);stroke-width:1.4;fill:none}
+.fe.hot{stroke:var(--green);stroke-dasharray:5 4}
+@media (prefers-reduced-motion:no-preference){.fe.hot{animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-18}}}
+.flow .cap{color:var(--gray);font-size:12.5px;margin-top:14px;max-width:860px}
+
+/* stack roles */
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.role{border:1px solid var(--line);border-left:3px solid var(--green);border-radius:6px;padding:18px;background:var(--surface)}
+.role h3{font:600 14.5px var(--sans);margin-bottom:4px}
+.role .tag{font:600 10.5px var(--mono);color:var(--green);text-transform:uppercase;letter-spacing:.08em}
+.role p{color:var(--gray);font-size:13px;margin-top:8px}
+.role code{font:11.5px var(--mono);color:#D1D5DB;background:var(--black);padding:1px 5px;border-radius:3px}
+
+/* sequence */
+.seq{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:24px;overflow-x:auto}
+.seq svg{min-width:880px;width:100%;height:auto;display:block}
+.seq .actor rect{fill:var(--black);stroke:var(--line2);rx:5}
+.seq .actor text{fill:var(--white);font:600 10.5px var(--mono)}
+.seq .actor .t2{fill:var(--gray);font-weight:400;font-size:9px}
+.seq .life{stroke:var(--line2);stroke-dasharray:3 4}
+.seq .msg{stroke:#D1D5DB;stroke-width:1.3;fill:none}
+.seq .msg.a{stroke:var(--green)}
+.seq .msg.h{stroke:var(--warn)}
+.seq text.mt{fill:#D1D5DB;font:9.5px var(--mono)}
+.seq text.mt.a{fill:var(--green)}
+.seq text.mt.h{fill:var(--warn)}
+.seq .num{fill:var(--green);font:700 10px var(--mono)}
+
+/* honesty */
+.honesty{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.honesty{grid-template-columns:1fr}}
+.hcard{border:1px solid var(--line);border-radius:8px;padding:20px;background:var(--surface)}
+.hcard h3{font:600 14px var(--sans);margin-bottom:8px}
+.hcard p{color:var(--gray);font-size:13px}
+.hcard .v{font:700 22px var(--mono);color:var(--white);margin-bottom:4px}
+.hcard .v.g{color:var(--green)} .hcard .v.w{color:var(--warn)}
+
+footer{padding:36px 0;color:var(--gray);font-size:12.5px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer a{color:var(--gray)} footer a:hover{color:var(--white)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <img src="assets/logo/logo-mark.svg" alt="Ahead of Time logo" width="26" height="26">
+    <span class="brand">Ahead of Time</span>
+    <div class="links">
+      <a href="#idea">The idea</a>
+      <a href="#flow">How it works</a>
+      <a href="#stack">The stack</a>
+      <a href="#sequence">Sequence</a>
+      <a href="#honesty">Results</a>
+      <a class="cta" href="https://github.com/luongnv89/ahead-of-time">Source on GitHub →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Mistral × ClickHouse × Eugenia School — Ahead of Time hackathon</div>
+    <h1>Scan waves are <em>predictable</em>.<br>Prescriptions need <em>human consent</em>.</h1>
+    <p>Ahead of Time watches internet-wide scan telemetry, forecasts attack volume per service with
+    <b>Timestral</b>, and has <b>Mistral Large 4</b> prescribe an operator action — every forecast logged in
+    <b>ClickHouse</b>, every agent step traced in <b>Langfuse</b>, and nothing executed without a human.</p>
+    <div class="stack">
+      <span><b>Timestral-123M</b> · forecasting</span>
+      <span><b>Mistral Large 4</b> · reasoning &amp; prescription</span>
+      <span><b>ClickHouse</b> · telemetry at scale</span>
+      <span><b>Langfuse</b> · observability</span>
+    </div>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/luongnv89/ahead-of-time">Read the repo</a>
+      <a class="btn ghost" href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Langfuse traces ↗</a>
+      <a class="btn ghost" href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">Source on GitHub ↗</a>
+    </div>
+    <div class="note">ISC DShield porthistory · 21 services · 1,434 days · 30,114 rows in ClickHouse · 393k labeled IPs</div>
+  </div>
+</header>
+
+<section id="idea">
+  <div class="wrap">
+    <div class="kicker">The problem</div>
+    <h2>Defenders react. Attackers don't wait.</h2>
+    <p class="lede">Internet-wide scan telemetry shows clear multi-day waves — spikes of 2–4× the median that build over
+    days before they peak. By the time a wave is visible in dashboards, the window to act has closed. And an autonomous
+    "AI defender" that blocks without consent is its own incident.</p>
+    <div class="cards">
+      <div class="card">
+        <div class="big">3.7M</div>
+        <h3>Records in the worst week</h3>
+        <p>Port 23 (Telnet) saw a 3,748,789-record wave in Nov 2025 — 3.75× the prior 7-day average. Visible in the data <i>before</i> it peaked.</p>
+      </div>
+      <div class="card warn">
+        <div class="big">35.4%</div>
+        <h3>MAPE on unseen data</h3>
+        <p>Backtested on a 30-day hidden holdout: MAE 346,855 records, p10–p90 band captured the realized peak 77% of the time. Honest numbers, not cherry-picked.</p>
+      </div>
+      <div class="card">
+        <div class="big">0</div>
+        <h3>Unsupervised actions</h3>
+        <p>Every prescription waits at a human gate. Execute is dry-run only. When the agent isn't sure, <code>ask_human</code> is a first-class outcome — it happened, and we kept it in the record.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="flow">
+  <div class="wrap">
+    <div class="kicker">How it works</div>
+    <h2>From raw telemetry to a signed prescription</h2>
+    <p class="lede">A cron feeder keeps ClickHouse current; on demand (or on schedule) the agent pipeline runs:
+    forecast → context → decide → human gate → dry-run execute. Every hop is observable.</p>
+    <div class="flow">
+      <svg viewBox="0 0 980 360" role="img" aria-label="data flow from ISC through ClickHouse, the agent pipeline, and the human gate">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
+          <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
+        </defs>
+        <!-- feed -->
+        <g class="fn"><rect x="14" y="20" width="180" height="58"/>
+          <text x="30" y="44">ISC DShield API</text><text class="t2" x="30" y="62">porthistory · 21 ports</text></g>
+        <g class="fn"><rect x="14" y="100" width="180" height="58"/>
+          <text x="30" y="124">cron feeder</text><text class="t2" x="30" y="142">daily 06:00 · incremental</text></g>
+        <g class="fn hl"><rect x="250" y="60" width="180" height="72"/>
+          <text x="266" y="86">ClickHouse</text><text class="t2" x="266" y="104">attacks · forecasts</text><text class="t2" x="266" y="118">intel · events</text></g>
+        <g class="fn"><rect x="14" y="180" width="180" height="58"/>
+          <text x="30" y="204">DShield intelfeed</text><text class="t2" x="30" y="222">393k labeled IPs</text></g>
+        <!-- orchestrator -->
+        <g class="fn hl"><rect x="486" y="70" width="170" height="72"/>
+          <text x="502" y="96">Orchestrator</text><text class="t2" x="502" y="114">Mistral Large 4</text><text class="t2" x="502" y="128">plans · routes · logs</text></g>
+        <!-- agents -->
+        <g class="fn"><rect x="486" y="14" width="170" height="48"/>
+          <text x="502" y="34">Forecaster agent</text><text class="t2" x="502" y="50">Timestral-123M → p10/med/p90</text></g>
+        <g class="fn"><rect x="486" y="160" width="170" height="48"/>
+          <text x="502" y="180">Context agent</text><text class="t2" x="502" y="196">ATT&amp;CK via mitre-mcp · intel</text></g>
+        <g class="fn"><rect x="486" y="224" width="170" height="48"/>
+          <text x="502" y="244">Decider agent</text><text class="t2" x="502" y="260">prescription · ask_human</text></g>
+        <!-- outputs -->
+        <g class="fn"><rect x="720" y="60" width="170" height="58"/>
+          <text x="736" y="84" style="fill:#F59E0B">Human gate</text><text class="t2" x="736" y="102">approve · reject · answer</text></g>
+        <g class="fn"><rect x="720" y="140" width="170" height="58"/>
+          <text x="736" y="164" style="fill:#3B82F6">Langfuse</text><text class="t2" x="736" y="182">trace per agent · scores</text></g>
+        <g class="fn"><rect x="720" y="220" width="170" height="58"/>
+          <text x="736" y="244">Execute (dry run)</text><text class="t2" x="736" y="262">nothing real-world unsupervised</text></g>
+        <!-- operator console -->
+        <g class="fn"><rect x="486" y="300" width="170" height="48"/>
+          <text x="502" y="320">Operator console</text><text class="t2" x="502" y="336">charts · chat · approvals</text></g>
+
+        <!-- edges -->
+        <path class="fe" d="M104,78 L104,100" marker-end="url(#ar)"/>
+        <path class="fe" d="M194,120 C225,115 225,100 250,98" marker-end="url(#ar)"/>
+        <path class="fe" d="M104,180 C104,150 200,130 250,118" marker-end="url(#ar)"/>
+        <path class="fe hot" d="M430,96 C455,96 460,100 486,102" marker-end="url(#arg)"/>
+        <path class="fe" d="M570,70 L570,62" marker-end="url(#ar)"/>
+        <path class="fe" d="M570,142 L570,160" marker-end="url(#ar)"/>
+        <path class="fe" d="M570,208 L570,224" marker-end="url(#ar)"/>
+        <path class="fe" d="M656,38 C700,38 700,75 720,82" marker-end="url(#ar)"/>
+        <path class="fe" d="M656,106 C690,106 690,95 720,92" marker-end="url(#ar)"/>
+        <path class="fe" d="M656,184 C690,175 700,170 720,168" marker-end="url(#ar)"/>
+        <path class="fe" d="M656,248 C690,248 700,248 720,248" marker-end="url(#ar)"/>
+        <path class="fe" d="M570,272 C570,290 570,290 570,300" marker-end="url(#ar)"/>
+        <text x="14" y="330" fill="#6B7280" font-size="10" font-family="monospace">feed → store → plan → forecast → context → decide → human → dry-run → observe</text>
+      </svg>
+      <p class="cap">The cron feeder (<code>scripts/feed_clickhouse.py</code>) pulls only the days missing since the last run.
+      The console reads the same ClickHouse tables — no cache, no copy. Approvals run through the real CLI under a PTY,
+      so the human gate is the same one the jury's holdout run would hit.</p>
+    </div>
+  </div>
+</section>
+
+<section id="stack">
+  <div class="wrap">
+    <div class="kicker">The stack</div>
+    <h2>Four required components, each doing what it's best at</h2>
+    <p class="lede">Nothing here is decorative: each piece of the required stack carries a load-bearing part of the pipeline.</p>
+    <div class="roles">
+      <div class="role">
+        <div class="tag">Forecasting</div>
+        <h3>Timestral-123M</h3>
+        <p>Time-series foundation model. Consumes the per-port daily series straight from ClickHouse SQL
+        (<code>SELECT date, records FROM aot.attacks …</code>) and returns a p10 / median / p90 band for the horizon.
+        Every forecast is stored with <b>when it was made and which model</b> — the jury's ground rule.</p>
+      </div>
+      <div class="role">
+        <div class="tag">Reasoning</div>
+        <h3>Mistral Large 4</h3>
+        <p>Orchestrator and three sub-agents. Plans the run, interprets the forecast band against the last-7 baseline,
+        verifies ATT&amp;CK techniques via mitre-mcp, and prescribes one of six actions — including
+        <code>ask_human</code> when the band is too wide to act on.</p>
+      </div>
+      <div class="role">
+        <div class="tag">Data at scale</div>
+        <h3>ClickHouse</h3>
+        <p>5 tables: <code>attacks</code> (30k rows, 21 series), <code>forecasts</code> (every prediction with
+        timestamp + model), <code>intel</code> (393k labeled IPs), <code>events</code> (append-only audit log),
+        <code>ipinfo</code>. All aggregation — dashboards, backtests, holdout scoring — is SQL, not pandas.</p>
+      </div>
+      <div class="role">
+        <div class="tag">Observability</div>
+        <h3>Langfuse</h3>
+        <p>One trace per agent run: orchestrator plan, forecaster call, context lookups, decider reasoning,
+        and the human decision are all linked. Scores attached after backtests. The jury can replay any proposal
+        end-to-end from the trace ID shown in the console.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sequence">
+  <div class="wrap">
+    <div class="kicker">Sequence</div>
+    <h2>One proposal, step by step</h2>
+    <p class="lede">What happens between "propose 23" and a signed, dry-run prescription.</p>
+    <div class="seq">
+      <svg viewBox="0 0 900 470" role="img" aria-label="sequence diagram of one proposal run">
+        <defs>
+          <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/></marker>
+          <marker id="sw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#F59E0B"/></marker>
+          <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
+        </defs>
+        <!-- actors -->
+        <g class="actor"><rect x="20" y="14" width="130" height="44"/><text x="38" y="33">Operator</text><text class="t2" x="38" y="48">console / chat</text></g>
+        <g class="actor"><rect x="200" y="14" width="130" height="44"/><text x="216" y="33">Orchestrator</text><text class="t2" x="216" y="48">Mistral Large 4</text></g>
+        <g class="actor"><rect x="380" y="14" width="130" height="44"/><text x="396" y="33">ClickHouse</text><text class="t2" x="396" y="48">aot.* tables</text></g>
+        <g class="actor"><rect x="560" y="14" width="130" height="44"/><text x="576" y="33">Timestral</text><text class="t2" x="576" y="48">123M forecaster</text></g>
+        <g class="actor"><rect x="740" y="14" width="140" height="44"/><text x="756" y="33">Human gate</text><text class="t2" x="756" y="48">approve / reject</text></g>
+        <!-- lifelines -->
+        <line class="life" x1="85" y1="58" x2="85" y2="450"/>
+        <line class="life" x1="265" y1="58" x2="265" y2="450"/>
+        <line class="life" x1="445" y1="58" x2="445" y2="450"/>
+        <line class="life" x1="625" y1="58" x2="625" y2="450"/>
+        <line class="life" x1="810" y1="58" x2="810" y2="450"/>
+        <!-- messages -->
+        <path class="msg a" d="M85,90 L265,90" marker-end="url(#sa)"/><text class="mt a" x="95" y="84">1 · propose 23</text>
+        <path class="msg" d="M265,124 L445,124" marker-end="url(#sg)"/><text class="mt" x="275" y="118">2 · SELECT daily series (SQL)</text>
+        <path class="msg" d="M445,158 L265,158" marker-end="url(#sg)"/><text class="mt" x="275" y="152">3 · 1,434 days × port 23</text>
+        <path class="msg a" d="M265,192 L625,192" marker-end="url(#sa)"/><text class="mt a" x="275" y="186">4 · forecast(series, horizon)</text>
+        <path class="msg" d="M625,226 L265,226" marker-end="url(#sg)"/><text class="mt" x="275" y="220">5 · p10 / median / p90 band</text>
+        <path class="msg" d="M265,260 L445,260" marker-end="url(#sg)"/><text class="mt" x="275" y="254">6 · INSERT INTO aot.forecasts</text>
+        <path class="msg" d="M265,294 L625,294" marker-end="url(#sg)" stroke-dasharray="0"/><text class="mt" x="275" y="288">7 · context: ATT&amp;CK + intel labels</text>
+        <path class="msg a" d="M265,328 L810,328" marker-end="url(#sa)"/><text class="mt a" x="275" y="322">8 · prescription + confidence + reason</text>
+        <path class="msg h" d="M810,362 L265,362" marker-end="url(#sw)"/><text class="mt h" x="275" y="356">9 · approve d81bdcc1 as &lt;operator&gt;</text>
+        <path class="msg" d="M265,396 L445,396" marker-end="url(#sg)"/><text class="mt" x="275" y="390">10 · event log + dry-run execute</text>
+        <path class="msg" d="M265,430 L85,430" marker-end="url(#sg)"/><text class="mt" x="95" y="424">11 · result in console + Langfuse trace</text>
+      </svg>
+      <p class="cap" style="color:var(--gray);font-size:12.5px;margin-top:14px">
+        Step 6 is the ground rule: the forecast is in ClickHouse <i>before</i> any prescription exists, with its
+        creation timestamp and model name. Step 9 is the human gate — typed with the operator's name through the real CLI.
+        Step 10 is always a dry run.</p>
+    </div>
+  </div>
+</section>
+
+<section id="honesty">
+  <div class="wrap">
+    <div class="kicker">Results, honestly</div>
+    <h2>What we measured — including the misses</h2>
+    <p class="lede">Backtested on 30 days of data the pipeline never saw during development, mirroring the jury's hidden-holdout method.</p>
+    <div class="honesty">
+      <div class="hcard">
+        <div class="v g">77%</div>
+        <h3>Band coverage</h3>
+        <p>The realized peak fell inside the p10–p90 band in 23 of 30 holdout windows. The forecaster knows when it's guessing.</p>
+      </div>
+      <div class="hcard">
+        <div class="v">346,855</div>
+        <h3>MAE (records)</h3>
+        <p>Mean absolute error on the 30-day holdout. Scan volume is heavy-tailed; we report the raw number, not a normalized one.</p>
+      </div>
+      <div class="hcard">
+        <div class="v w">2 / 3</div>
+        <h3>Scored eval justified</h3>
+        <p>Of three scored decisions, two were justified by the realized outcome. The third — an <code>ask_human</code> during the 3.75M spike week — cost the escalation. We kept it in the record and the deck.</p>
+      </div>
+      <div class="hcard">
+        <div class="v g">1 trace</div>
+        <h3>Per proposal, in Langfuse</h3>
+        <p>Every run produces one linked trace: plan → forecast → context → decide → human decision → score. Replayable by the jury from the console.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Ahead of Time — Montimage · hackathon build, Dec 2026</span>
+    <a href="https://github.com/luongnv89/ahead-of-time" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://cloud.langfuse.com/project/cmxaef8ve00uqad0e0djqrugj" target="_blank" rel="noopener">Langfuse</a>
+    <a href="https://github.com/luongnv89/ahead-of-time">Repository</a>
+    <span style="margin-left:auto">ISC DShield data · CC BY-NC-SA 4.0</span>
+  </div>
+</footer>
+
+</body>
+</html>
