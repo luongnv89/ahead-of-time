@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — Brand Identity</title>
+<style>
+  :root {
+    --bg: #0A0A0A;
+    --surface: #111111;
+    --border: #262626;
+    --muted: #A1A1A1;
+    --text: #FAFAFA;
+    --accent: #00FF41;
+    --light: #FAFAFA;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 40px; font-weight: 700; }
+  h2 { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
+  p { color: var(--muted); max-width: 65ch; }
+  .hero { text-align: center; padding: 96px 0; }
+  .hero img { width: 160px; height: 160px; margin-bottom: 32px; }
+  .hero .tagline { margin: 16px auto 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .annotated { position: relative; background: var(--surface); border: 1px solid var(--border); padding: 32px; }
+  .annotated img { width: 100%; max-width: 280px; display: block; margin: 0 auto; }
+  .annotated .note { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .annotated .note b { color: var(--accent); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); padding: 24px; }
+  .card .label { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+  .card .preview { display: flex; align-items: center; justify-content: center; min-height: 120px; padding: 16px; }
+  .card .preview.on-light { background: #FAFAFA; }
+  .card .preview.on-dark { background: #0A0A0A; }
+  .card .preview img { max-width: 100%; height: auto; }
+  .card .meta { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; font-size: 13px; }
+  .card .meta .fname { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+  .card .meta a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+  .card.wide { grid-column: 1 / -1; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
+  .swatch { border: 1px solid var(--border); }
+  .swatch .chip { height: 80px; display: flex; align-items: flex-end; padding: 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  .swatch .info { padding: 12px; }
+  .swatch .info .name { font-weight: 600; font-size: 14px; }
+  .swatch .info .role { font-size: 13px; color: var(--muted); }
+  pre {
+    background: var(--surface); border: 1px solid var(--border); padding: 24px;
+    overflow-x: auto; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; line-height: 1.5; color: var(--text);
+  }
+  .tree { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; color: var(--muted); }
+  .tree b { color: var(--text); font-weight: 600; }
+  footer { padding: 48px 0; text-align: center; color: var(--muted); font-size: 14px; }
+  @media (max-width: 720px) {
+    .two-col, .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="container">
+    <img src="logo-mark.svg" alt="Ahead of Time mark">
+    <h1>Ahead of Time</h1>
+    <p class="tagline">A forecast of rising botnet scan activity, with the predicted wave drawn ahead of the observed bars — we saw it coming.</p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Design concept</h2>
+    <div class="two-col">
+      <div class="annotated">
+        <img src="logo-mark.svg" alt="Annotated mark">
+        <p class="note"><b>White bars</b> — three ascending days of observed scan counts (SANS ISC / DShield history).</p>
+        <p class="note"><b>Green segment</b> — the Timestral forecast for the next interval, floating above the last observed bar with a clean gap: the future, held apart from the past.</p>
+        <p class="note"><b>The gap</b> — 2 canvas units at 64px; it stays open even at 16px, so history and prediction never merge.</p>
+      </div>
+      <div>
+        <p>The mark is a small time-series chart: the product's whole job in one shape. The bars climb because scan waves build; the detached accent block above the newest bar is the forecast that lands before the wave does.</p>
+        <p style="margin-top:16px">Colors follow a calm-precision dark palette: near-black background, off-white ink, and a single neon-green accent reserved for the prediction — never for threat-red alarm. Depth comes only from geometry: two flat layers separated by a gap, which keeps the mark identical in one-color variants.</p>
+        <p style="margin-top:16px">Typography is JetBrains Mono Bold, outlined to paths: a monospace face reads as instrumentation and telemetry, fitting a forecasting tool, and its OFL licence permits logo use.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Logo variants</h2>
+    <div class="grid">
+      <div class="card wide">
+        <div class="label">Primary lockup — brand background</div>
+        <div class="preview on-dark"><img src="logo-full.svg" alt="Ahead of Time full logo"></div>
+        <div class="meta"><span class="fname">logo-full.svg</span><span><a href="png/logo-full.png" download>PNG 1320×288</a></span></div>
+      </div>
+      <div class="card wide">
+        <div class="label">White lockup — dark backgrounds</div>
+        <div class="preview on-dark"><img src="logo-white.svg" alt="Ahead of Time white logo"></div>
+        <div class="meta"><span class="fname">logo-white.svg</span><span><a href="png/logo-white.png" download>PNG 1320×288</a></span></div>
+      </div>
+      <div class="card">
+        <div class="label">Mark — brand background</div>
+        <div class="preview on-dark"><img src="logo-mark.svg" alt="Mark" style="width:96px"></div>
+        <div class="meta"><span class="fname">logo-mark.svg</span><span><a href="png/logo-mark-512.png" download>PNG 512</a></span></div>
+      </div>
+      <div class="card">
+        <div class="label">App icon — light background</div>
+        <div class="preview on-light"><img src="logo-icon.svg" alt="App icon" style="width:96px"></div>
+        <div class="meta"><span class="fname">logo-icon.svg</span><span><a href="png/logo-icon-512.png" download>PNG 512</a><a href="png/logo-icon-1024.png" download>PNG 1024</a></span></div>
+      </div>
+      <div class="card">
+        <div class="label">Wordmark — brand background</div>
+        <div class="preview on-dark"><img src="logo-wordmark.svg" alt="Wordmark"></div>
+        <div class="meta"><span class="fname">logo-wordmark.svg</span><span><a href="png/logo-wordmark.png" download>PNG 720×160</a></span></div>
+      </div>
+      <div class="card">
+        <div class="label">Favicon — dark background, shown at 64px</div>
+        <div class="preview on-dark"><img src="favicon.svg" alt="Favicon" style="width:64px"></div>
+        <div class="meta"><span class="fname">favicon.svg · 16×16px</span><span><a href="png/favicon-16.png" download>PNG 16</a><a href="png/favicon-32.png" download>PNG 32</a><a href="png/favicon-48.png" download>PNG 48</a></span></div>
+      </div>
+      <div class="card wide">
+        <div class="label">Black lockup — light backgrounds</div>
+        <div class="preview on-light"><img src="logo-black.svg" alt="Ahead of Time black logo"></div>
+        <div class="meta"><span class="fname">logo-black.svg</span><span><a href="png/logo-black.png" download>PNG 1320×288</a></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Color palette</h2>
+    <div class="swatches">
+      <div class="swatch"><div class="chip" style="background:#0A0A0A;color:#FAFAFA">#0A0A0A</div><div class="info"><div class="name">Background</div><div class="role">Dark dashboard base</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#111111;color:#FAFAFA">#111111</div><div class="info"><div class="name">Surface</div><div class="role">Cards, elevated panels</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#262626;color:#FAFAFA">#262626</div><div class="info"><div class="name">Border</div><div class="role">Hairlines, dividers</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#A1A1A1;color:#0A0A0A">#A1A1A1</div><div class="info"><div class="name">Muted</div><div class="role">Secondary text</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#FAFAFA;color:#0A0A0A">#FAFAFA</div><div class="info"><div class="name">Text / ink</div><div class="role">Primary text, observed-history bars</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#00FF41;color:#0A0A0A">#00FF41</div><div class="info"><div class="name">Accent</div><div class="role">Forecast segment, highlights only</div></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Typography</h2>
+    <div class="two-col">
+      <div class="annotated"><img src="logo-wordmark.svg" alt="Wordmark specimen" style="max-width:100%"></div>
+      <div>
+        <p><b style="color:var(--text)">JetBrains Mono Bold</b>, outlined to vector paths (no font dependency in any SVG or PNG).</p>
+        <p style="margin-top:16px">Licence: SIL Open Font License 1.1 — permits use in logos and embedding. Wordmark casing: lowercase "ahead of time".</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Developer reference</h2>
+    <div class="two-col">
+      <div>
+        <pre>colors: {
+  brand: {
+    bg:      '#0A0A0A',
+    surface: '#111111',
+    border:  '#262626',
+    muted:   '#A1A1A1',
+    text:    '#FAFAFA',
+    accent:  '#00FF41',
+  }
+}</pre>
+      </div>
+      <div class="tree">
+        <b>assets/logo/</b><br>
+        ├── logo-mark.svg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# canonical 64×64 mark<br>
+        ├── logo-full.svg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 330×72 mark + wordmark<br>
+        ├── logo-wordmark.svg&nbsp;# 250×40 text only<br>
+        ├── logo-icon.svg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 512×512 app icon tile<br>
+        ├── favicon.svg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 16×16 simplified mark<br>
+        ├── logo-white.svg&nbsp;&nbsp;&nbsp;&nbsp;# white lockup (dark bg)<br>
+        ├── logo-black.svg&nbsp;&nbsp;&nbsp;&nbsp;# black lockup (light bg)<br>
+        └── png/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# raster exports + favicon.ico
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    Ahead of Time · Brand Identity · Built at the Mistral × ClickHouse × Eugenia School hackathon, Paris
+  </div>
+</footer>
+
+</body>
+</html>

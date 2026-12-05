@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — operator console</title>
+<style>
+:root{
+  --black:#000000; --white:#FFFFFF; --gray:#6B7280; --green:#22C55E;
+  --surface:#0A0A0A; --line:#1F1F1F; --line2:#2E2E2E;
+  --danger:#EF4444; --warn:#F59E0B; --info:#3B82F6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--black)}
+body{background:var(--black);color:var(--white);font:14px/1.5 var(--sans);min-height:100vh}
+a{color:var(--white)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header img{height:30px;width:auto}
+header h1{font:600 16px var(--sans)}
+header .sub{color:var(--gray);font-size:12px}
+nav{margin-left:auto;display:flex;gap:4px}
+nav button{font:600 12.5px var(--sans);padding:6px 14px;border-radius:4px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--black);color:var(--gray)}
+nav button:hover{color:var(--white);border-color:var(--gray)}
+nav button.on{background:var(--white);color:var(--black);border-color:var(--white)}
+
+/* ---- KPI strip ---- */
+#kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.kpi{background:var(--black);padding:10px 18px}
+.kpi .v{font:600 18px var(--mono)}
+.kpi .k{color:var(--gray);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.kpi .v.g{color:var(--green)} .kpi .v.w{color:var(--warn)} .kpi .v.d{color:var(--danger)}
+
+.view{display:none}
+.view.on{display:block}
+main{min-height:60vh}
+
+/* ---- ops view (original two-column) ---- */
+.ops{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0}
+@media (max-width:960px){.ops{grid-template-columns:1fr}}
+.col{border-right:1px solid var(--line);min-width:0}
+.col:last-child{border-right:none}
+.sec{padding:12px 24px 6px;color:var(--gray);font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;display:flex;justify-content:space-between;align-items:center}
+.sec button{font:12px var(--mono);background:none;border:1px solid var(--line2);color:var(--gray);padding:3px 10px;border-radius:3px;cursor:pointer}
+.sec button:hover{color:var(--white);border-color:var(--gray)}
+
+#plist{list-style:none}
+#plist li{border-bottom:1px solid var(--line);cursor:pointer;padding:11px 24px}
+#plist li:hover{background:var(--surface)}
+#plist li.sel{background:var(--surface);box-shadow:inset 3px 0 0 var(--green)}
+.rowtop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--line2);padding:2px 7px;border-radius:3px;color:var(--gray)}
+.badge.pending{color:var(--white);border-color:var(--gray)}
+.badge.approved,.badge.executed_dry_run{color:var(--green);border-color:var(--green)}
+.badge.rejected{color:var(--danger);border-color:var(--danger)}
+.badge.ask_human{color:var(--warn);border-color:var(--warn)}
+.port{font:600 14px var(--mono)}
+.reason{color:var(--gray);font-size:12.5px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{color:var(--gray);font-size:11.5px;font-family:var(--mono);margin-top:5px}
+
+#detail{padding:14px 24px 20px;border-bottom:1px solid var(--line);min-height:200px}
+#detail .placeholder{color:var(--gray)}
+.dhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.dhead .id{font:600 15px var(--mono)}
+.dsub{color:var(--gray);font-size:12.5px;margin-bottom:10px}
+.dsec{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--gray);margin:14px 0 6px}
+.reasonfull{font-size:13px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font:11px var(--mono);border:1px solid var(--line2);border-radius:3px;padding:2px 7px;color:var(--white)}
+.qbox{border:1px solid var(--warn);border-left-width:3px;padding:10px 12px;font-size:13px}
+.qbox .qh{color:var(--warn);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:4px}
+#chart{width:100%;height:auto;display:block;margin-top:4px}
+.legend{display:flex;gap:14px;font:11px var(--mono);color:var(--gray);margin-top:4px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+.legend b{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px;vertical-align:middle}
+
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.controls button{font:600 12.5px var(--sans);padding:7px 14px;border-radius:4px;cursor:pointer;border:1px solid var(--gray);background:var(--black);color:var(--white)}
+.controls button:hover{border-color:var(--white)}
+.controls button.primary{background:var(--white);color:var(--black);border-color:var(--white)}
+.controls button.primary:hover{background:var(--green);border-color:var(--green);color:var(--black)}
+.controls button:disabled{opacity:.4;cursor:not-allowed}
+.nameform{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.nameform label{color:var(--gray);font-size:12.5px}
+input[type=text],textarea{background:var(--black);border:1px solid var(--line2);color:var(--white);font:13px var(--sans);padding:7px 10px;border-radius:4px;width:100%}
+input[type=text]{width:140px;font-family:var(--mono)}
+textarea{resize:vertical;min-height:56px}
+textarea:focus,input:focus{border-color:var(--gray)}
+
+#chatlog{list-style:none;padding:14px 24px;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+#chatlog .msg{max-width:92%;white-space:pre-wrap;word-break:break-word}
+#chatlog .u{align-self:flex-end;background:var(--surface);border:1px solid var(--line2);padding:8px 12px;border-radius:6px 6px 0 6px;font-size:13px}
+#chatlog .b{align-self:flex-start;border:1px solid var(--line);padding:8px 12px;border-radius:6px 6px 6px 0;font:12px/1.45 var(--mono);color:#D1D5DB;overflow-x:auto;max-width:100%}
+#chatlog .b.err{border-color:var(--danger);color:var(--danger)}
+.chatbar{display:flex;gap:8px;padding:10px 24px 14px}
+.chatbar button{font:600 13px var(--sans);padding:8px 16px;background:var(--white);color:var(--black);border:none;border-radius:4px;cursor:pointer}
+.chatbar button:hover{background:var(--green)}
+.hint{color:var(--gray);font-size:11.5px;padding:0 24px 14px}
+#status{color:var(--gray);font-size:12px;padding:0 24px 6px;min-height:18px;font-family:var(--mono)}
+
+/* ---- overview view ---- */
+.ovgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+@media (max-width:1100px){.ovgrid{grid-template-columns:1fr}}
+.panel{background:var(--black);padding:16px 24px 20px;min-width:0}
+.panel h2{font:600 13px var(--sans);margin-bottom:2px}
+.panel .ph{color:var(--gray);font-size:11.5px;margin-bottom:10px}
+.panel svg{width:100%;height:auto;display:block}
+.full{grid-column:1/-1}
+.hbar{display:flex;align-items:center;gap:8px;margin:5px 0;font:11.5px var(--mono)}
+.hbar .lab{width:130px;color:var(--gray);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .track{flex:1;height:12px;background:var(--surface);border:1px solid var(--line2);border-radius:2px;overflow:hidden}
+.hbar .fill{height:100%;background:var(--green);opacity:.75}
+.hbar .n{width:70px;color:var(--white)}
+
+/* ---- timeline ---- */
+#timeline{list-style:none;padding:16px 24px 40px;max-width:900px}
+#timeline li{display:grid;grid-template-columns:150px 24px 1fr;gap:0 10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+#timeline .tt{font:11.5px var(--mono);color:var(--gray)}
+#timeline .nd{position:relative}
+#timeline .nd::before{content:"";position:absolute;left:10px;top:18px;bottom:-12px;width:1px;background:var(--line2)}
+#timeline li:last-child .nd::before{display:none}
+#timeline .dot{position:absolute;left:6px;top:5px;width:9px;height:9px;border-radius:50%;border:2px solid var(--gray);background:var(--black)}
+#timeline .dot.pending{border-color:var(--white)}
+#timeline .dot.approved,#timeline .dot.executed_dry_run{border-color:var(--green)}
+#timeline .dot.rejected,#timeline .dot.invalid{border-color:var(--danger)}
+#timeline .dot.ask_human,#timeline .dot.eval{border-color:var(--warn)}
+#timeline .tx{color:#D1D5DB}
+#timeline .tx .ev{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+#timeline .tx .ev.pending{color:var(--white)} #timeline .tx .ev.approved{color:var(--green)}
+#timeline .tx .ev.rejected,#timeline .tx .ev.invalid{color:var(--danger)}
+#timeline .tx .ev.ask_human,#timeline .tx .ev.eval{color:var(--warn)}
+#timeline .tx .ev.executed_dry_run{color:var(--green)} #timeline .tx .ev.answered{color:var(--info)}
+
+/* ---- topology ---- */
+.topo{padding:16px 24px 40px}
+.topo svg{width:100%;max-width:980px;height:auto;display:block;margin:0 auto}
+.node rect{fill:var(--surface);stroke:var(--line2);rx:6}
+.node text{fill:var(--white);font:11px var(--mono)}
+.node .t2{fill:var(--gray);font-size:9.5px}
+.edge{stroke:var(--line2);stroke-width:1.4;fill:none}
+.edge.hot{stroke:var(--green);stroke-dasharray:5 4}
+
+@media (prefers-reduced-motion:no-preference){
+  #plist li,.controls button,nav button{transition:background .15s,border-color .15s}
+  .edge.hot{animation:dash 1.2s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-18}}
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="/assets/logo/logo-mark.svg" alt="Ahead of Time" width="30" height="30">
+  <h1>Ahead of Time</h1>
+  <span class="sub">Timestral forecast → Mistral decision → human gate</span>
+  <nav>
+    <button data-v="ops" class="on" type="button">Operations</button>
+    <button data-v="overview" type="button">Overview</button>
+    <button data-v="timeline" type="button">Timeline</button>
+    <button data-v="topology" type="button">Topology</button>
+  </nav>
+</header>
+
+<div id="kpis"></div>
+
+<main>
+  <!-- ============ OPERATIONS ============ -->
+  <section class="view on ops" id="v-ops">
+    <div class="col" aria-label="Proposals">
+      <div class="sec"><span>Proposals</span><button id="refresh" type="button">refresh</button></div>
+      <ul id="plist"><li style="cursor:default;color:var(--gray)">loading…</li></ul>
+    </div>
+    <div class="col" aria-label="Proposal detail and chat">
+      <div id="detail" aria-live="polite"><p class="placeholder">Select a proposal.</p></div>
+      <div class="sec"><span>Chat → CLI</span></div>
+      <ul id="chatlog" aria-live="polite">
+        <li class="msg b">Commands: propose 23 · approve &lt;id&gt; as &lt;name&gt; · answer &lt;id&gt; as &lt;name&gt; : text · execute &lt;id&gt; · score &lt;id&gt; · what happened · help</li>
+      </ul>
+      <div class="chatbar">
+        <input type="text" id="chatin" placeholder="e.g. propose 23   ·   approve d81bdcc1 as montimage" aria-label="Chat command">
+        <button id="chatsend" type="button">Send</button>
+      </div>
+      <p class="hint">Approve / reject / answer run through aot_agent_full.py — the human gate is preserved: the CLI confirmation is typed with your name.</p>
+    </div>
+  </section>
+
+  <!-- ============ OVERVIEW ============ -->
+  <section class="view" id="v-overview">
+    <div class="ovgrid">
+      <div class="panel full">
+        <h2>Attack volume — all 21 services, last 120 days</h2>
+        <div class="ph">Daily scan records aggregated in ClickHouse (sum over ports). Spikes = waves the forecaster watches.</div>
+        <div id="storyChart"></div>
+      </div>
+      <div class="panel">
+        <h2>Per-port intensity — last 30 days</h2>
+        <div class="ph">Total records per port; green = the port under discussion.</div>
+        <div id="portBars"></div>
+      </div>
+      <div class="panel">
+        <h2>DShield notable-IP intel — 393k labeled IPs</h2>
+        <div class="ph">Who is in the feed: scanner labels dominate (cached in aot.intel).</div>
+        <div id="intelBars"></div>
+      </div>
+      <div class="panel full">
+        <h2>Forecast vs reality — logged predictions (aot.forecasts)</h2>
+        <div class="ph">Every forecast is stored with when + model. Dots = p90 peak ratio at forecast time; the line = realized peak ratio afterwards.</div>
+        <div id="fcChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TIMELINE ============ -->
+  <section class="view" id="v-timeline">
+    <div class="sec"><span>Event timeline — newest first</span><button id="trefresh" type="button">refresh</button></div>
+    <ul id="timeline"><li style="color:var(--gray)">loading…</li></ul>
+  </section>
+
+  <!-- ============ TOPOLOGY ============ -->
+  <section class="view" id="v-topology">
+    <div class="sec"><span>Agent pipeline — where each proposal comes from</span></div>
+    <div class="topo" id="topo"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+let proposals = [], selId = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n == null ? "—" : Number(n).toLocaleString("en-US");
+const fmtK = n => n == null ? "—" : (n>=1e6 ? (n/1e6).toFixed(1)+"M" : n>=1e3 ? (n/1e3).toFixed(0)+"k" : String(Math.round(n)));
+
+async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+
+/* ---------------- view switching ---------------- */
+document.querySelectorAll("nav button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
+    const v = $("#v-"+b.dataset.v); v.classList.add("on");
+    if(b.dataset.v==="overview") loadOverview();
+    if(b.dataset.v==="timeline") loadTimeline();
+    if(b.dataset.v==="topology") loadTopology();
+  };
+});
+
+/* ---------------- KPI strip ---------------- */
+async function loadKpis(){
+  try{
+    const o = await api("/api/overview");
+    const pend = o.proposals.pending||0, appr=(o.proposals.approved||0)+(o.proposals.executed_dry_run||0);
+    $("#kpis").innerHTML = `
+      <div class="kpi"><div class="v">${o.ports}</div><div class="k">service series</div></div>
+      <div class="kpi"><div class="v">${fmtK(o.total_records)}</div><div class="k">scan records</div></div>
+      <div class="kpi"><div class="v">${o.days.split("→")[0].trim().slice(5)} → ${o.days.split("→")[1]?.trim()||""}</div><div class="k">data span</div></div>
+      <div class="kpi"><div class="v ${pend?"w":""}">${pend}</div><div class="k">pending decisions</div></div>
+      <div class="kpi"><div class="v g">${appr}</div><div class="k">approved/executed</div></div>
+      <div class="kpi"><div class="v">${o.forecasts_logged}</div><div class="k">forecasts logged</div></div>
+      <div class="kpi"><div class="v ${o.avg_p90_ratio>=1.25?"w":""}">${(o.avg_p90_ratio||0).toFixed(2)}×</div><div class="k">avg p90 ratio</div></div>`;
+  }catch(e){ console.error(e); }
+}
+
+/* ---------------- proposals list ---------------- */
+async function loadList(){
+  try{
+    proposals = await api("/api/proposals");
+  }catch(e){ $("#plist").innerHTML = `<li style="cursor:default;color:var(--danger)">failed to load: ${esc(e)}</li>`; return; }
+  const ul = $("#plist");
+  if(!proposals.length){ ul.innerHTML = '<li style="cursor:default;color:var(--gray)">no proposals yet</li>'; return; }
+  ul.innerHTML = proposals.map(p => `
+    <li data-id="${esc(p.id)}" class="${p.id===selId?'sel':''}" tabindex="0" role="button" aria-label="proposal ${esc(p.id)}">
+      <div class="rowtop">
+        <span class="badge ${esc(p.status)}">${esc(p.status)}</span>
+        <span class="port">:${esc(p.port)}</span>
+        ${p.action ? `<span class="badge ${esc(p.action)}">${esc(p.action)}</span>` : ""}
+      </div>
+      <div class="reason">${esc(p.reason || (p.action==="ask_human" ? p.question : "") || "(no reason)")}</div>
+      <div class="meta">${esc(p.id)} · as of ${esc(p.as_of||"?")} · conf ${esc(p.confidence||"?")} · ${esc((p.ts||"").slice(0,16))}</div>
+    </li>`).join("");
+  ul.querySelectorAll("li[data-id]").forEach(li => {
+    const go = () => select(li.dataset.id);
+    li.addEventListener("click", go);
+    li.addEventListener("keydown", e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } });
+  });
+}
+
+/* ---------------- forecast band chart (detail) ---------------- */
+function bandChart(payload, actuals){
+  const f = payload.forecast || {};
+  const hist = f.last_7_actual || [], fc = f.forecast_next_7 || [];
+  if(!hist.length && !fc.length) return "";
+  const W=640,H=200,P={l:8,r:8,t:12,b:20};
+  const pts=[];
+  hist.forEach(d=>pts.push({d:d.date,v:d.reports,kind:"actual"}));
+  fc.forEach(d=>pts.push({d:d.date,p10:d.p10,med:d.median,p90:d.p90,kind:"fc"}));
+  (actuals||[]).forEach(a=>{ if(!pts.some(p=>p.d===a.date)) pts.push({d:a.date,v:a.records,kind:"real"}); });
+  const all=[];
+  pts.forEach(p=>{ if(p.v!=null)all.push(p.v); if(p.p10!=null){all.push(p.p10,p.p90);} });
+  if(!all.length) return "";
+  const lo=Math.min(...all), hi=Math.max(...all), span=(hi-lo)||1;
+  const X=i=>P.l+(W-P.l-P.r)*i/Math.max(1,pts.length-1);
+  const Y=v=>P.t+(H-P.t-P.b)*(1-(v-lo)/span);
+  let band="", med="", act="", real="";
+  fc.forEach((d,i)=>{ const off=hist.length+i; band+=`${X(off)},${Y(d.p90)} `; });
+  for(let i=fc.length-1;i>=0;i--){ const off=hist.length+i; band+=`${X(off)},${Y(fc[i].p10)} `; }
+  fc.forEach((d,i)=>{ const off=hist.length+i; med+=`${med?" ":""}${X(off)},${Y(d.median)}`; });
+  hist.forEach((d,i)=>{ act+=`${act?" ":""}${X(i)},${Y(d.reports)}`; });
+  const rl=(actuals||[]).map((a,i)=>`${i?" ":""}${X(hist.length+fc.length+i)},${Y(a.records)}`).join("");
+  const labels=pts.map((p,i)=> (i===0||i===pts.length-1||i===hist.length-1)
+    ? `<text x="${X(i)}" y="${H-6}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="middle">${esc(p.d.slice(5))}</text>` : "").join("");
+  return `<svg id="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast band versus actuals">
+    <polygon points="${band}" fill="#22C55E" opacity="0.14"/>
+    <polyline points="${act}" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+    <polyline points="${med}" fill="none" stroke="#22C55E" stroke-width="1.6" stroke-dasharray="4 3"/>
+    ${rl?`<polyline points="${rl}" fill="none" stroke="#F59E0B" stroke-width="1.6"/>`:""}
+    ${labels}
+  </svg>
+  <div class="legend"><span><i style="background:#fff"></i>last 7 actual</span><span><i style="background:#22C55E"></i>median forecast</span><span><i style="background:#22C55E;opacity:.35"></i>p10–p90 band</span>${rl?'<span><i style="background:#F59E0B"></i>records after as_of</span>':""}</div>`;
+}
+
+/* ---------------- detail pane ---------------- */
+async function select(id){
+  selId = id;
+  loadList().then(()=>{});
+  document.querySelectorAll("#plist li").forEach(li=>li.classList.toggle("sel", li.dataset.id===id));
+  const d = await api("/api/proposal/"+id);
+  const p = d.payload||{}, prop = p.proposal||{}, f = p.forecast||{};
+  const status = (d.events&&d.events[0])?d.events[0].event:"?";
+  const actionable = status==="pending"||status==="answered";
+  $("#detail").innerHTML = `
+    <div class="dhead"><span class="id">${esc(id)}</span>
+      <span class="badge ${esc(status)}">${esc(status)}</span>
+      ${prop.action?`<span class="badge ${esc(prop.action)}">${esc(prop.action)}</span>`:""}
+      <span class="port">:${esc(prop.port??p.port??"?")}</span>
+    </div>
+    <div class="dsub">as of ${esc(f.as_of||p.as_of||"?")} · model ${esc(f.model||"?")} · confidence ${esc(prop.confidence||"?")} · trace ${esc(p.trace_id||"—")}</div>
+    ${prop.question?`<div class="qbox"><div class="qh">Agent is asking — answer required</div>${esc(prop.question)}</div>`:""}
+    <div class="dsec">Reason</div><p class="reasonfull">${esc(prop.reason||"—")}</p>
+    ${(prop.techniques||[]).length?`<div class="tags">${prop.techniques.map(t=>`<span class="tag">${esc(t)}${p.verified&&p.verified[t]?" — "+esc(p.verified[t]):""}</span>`).join("")}
+      ${(prop.mitigations||[]).map(m=>`<span class="tag" style="color:var(--gray)">${esc(m)}</span>`).join("")}</div>`:""}
+    <div class="dsec">Forecast band</div>
+    ${bandChart(p, d.actuals||[])}
+    ${f.last_7_average?`<div class="meta">last-7 avg ${fmt(f.last_7_average)} · p90 peak ratio ${esc(f.p90_peak_vs_last_7_average??"?")}× · latest actual ratio ${esc(f.latest_actual_vs_last_7_average??"?")}×</div>`:""}
+    <div class="dsec">Operator</div>
+    <div class="nameform">
+      <label for="opname">operator name</label>
+      <input type="text" id="opname" placeholder="name" autocomplete="off">
+    </div>
+    <div class="controls">
+      <button id="b-approve" class="primary" type="button" ${actionable?"":"disabled"}>Approve</button>
+      <button id="b-reject" type="button" ${actionable?"":"disabled"}>Reject</button>
+      <button id="b-answer" type="button" ${status==="pending"||status==="eval"?"":"disabled"}>Answer…</button>
+      <button id="b-execute" type="button" ${status==="approved"?"":"disabled"}>Execute (dry run)</button>
+      <button id="b-score" type="button" ${actionable||status==="executed_dry_run"?"":"disabled"}>Score</button>
+    </div>
+    <div id="answerbox" hidden style="margin-top:10px">
+      <textarea id="answertext" placeholder="your answer to the agent's question…" aria-label="answer text"></textarea>
+      <div class="controls"><button id="b-answer-send" class="primary" type="button">Send answer</button></div>
+    </div>
+    <div id="status"></div>`;
+  const name = () => ($("#opname")||{}).value?.trim();
+  const say = (m,err)=>{ const el=$("#status"); if(el){ el.textContent=m; el.style.color=err?"var(--danger)":"var(--gray)"; } };
+  const act = async (cmd, okMsg)=>{
+    const n=name(); if(!n){ say("enter your operator name first", true); $("#opname").focus(); return; }
+    say("running: "+cmd);
+    const r = await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:cmd})});
+    chatAdd(cmd,true); chatAdd(r.reply||r.error||"(no output)", !(r.reply&&/refused|not confirmed|error/i.test(r.reply)));
+    say(okMsg||"done"); loadList(); select(id);
+  };
+  $("#b-approve").onclick = ()=>act(`approve ${id} as ${name()}`);
+  $("#b-reject").onclick  = ()=>act(`reject ${id} as ${name()}`);
+  $("#b-execute").onclick = ()=>act(`execute ${id}`);
+  $("#b-score").onclick   = ()=>act(`score ${id}`);
+  $("#b-answer").onclick  = ()=>{ $("#answerbox").hidden=false; $("#answertext").focus(); };
+  $("#b-answer-send").onclick = ()=>{
+    const t=$("#answertext").value.trim(); if(!t){ say("answer text is empty",true); return; }
+    act(`answer ${id} as ${name()} : ${t}`);
+  };
+}
+
+/* ---------------- chat ---------------- */
+function chatAdd(text, isUser){
+  const li=document.createElement("li");
+  li.className="msg "+(isUser?"u":"b");
+  li.textContent=text;
+  $("#chatlog").appendChild(li);
+  $("#chatlog").scrollTop=$("#chatlog").scrollHeight;
+}
+async function sendChat(){
+  const v=$("#chatin").value.trim(); if(!v) return;
+  $("#chatin").value="";
+  chatAdd(v,true);
+  chatAdd("…running",false);
+  const last=$("#chatlog").lastElementChild;
+  try{
+    const r=await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:v})});
+    last.textContent=r.reply||r.error||"(no output)";
+    last.className="msg b"+((r.error||/refused|no mapping|couldn't parse/i.test(r.reply||""))?" err":"");
+  }catch(e){ last.textContent="fetch failed: "+e; last.className="msg b err"; }
+  loadList(); loadKpis();
+  if(v.startsWith("propose")&&!/as of/.test(v)||/^(approve|reject|answer|execute|score)/.test(v)) select(selId|| (proposals[0]&&proposals[0].id));
+}
+$("#chatsend").onclick=sendChat;
+$("#chatin").addEventListener("keydown",e=>{ if(e.key==="Enter") sendChat(); });
+$("#refresh").onclick=()=>{ loadList(); loadKpis(); };
+
+/* ---------------- overview view ---------------- */
+function lineChart(el, rows, key, opts={}){
+  if(!rows||!rows.length){ el.innerHTML='<p style="color:var(--gray)">no data</p>'; return; }
+  const W=920,H=opts.h||220,P={l:46,r:10,t:12,b:24};
+  const vs=rows.map(r=>Number(r[key]||0));
+  const hi=Math.max(...vs)*1.05||1, lo=0;
+  const X=i=>P.l+(W-P.l-P.r)*i/Math.max(1,rows.length-1);
+  const Y=v=>P.t+(H-P.t-P.b)*(1-(v-lo)/(hi-lo));
+  const line=rows.map((r,i)=>`${i?" ":""}${X(i)},${Y(Number(r[key]||0))}`).join("");
+  const area=`${P.l},${Y(0)} `+rows.map((r,i)=>`${X(i)},${Y(Number(r[key]||0))}`).join(" ")+` ${X(rows.length-1)},${Y(0)}`;
+  const ticks=[0,.25,.5,.75,1].map(t=>{
+    const v=lo+(hi-lo)*t, y=Y(v);
+    return `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="#1F1F1F"/><text x="${P.l-6}" y="${y+3}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="end">${fmtK(v)}</text>`;
+  }).join("");
+  const n=rows.length;
+  const xl=[0,Math.floor(n/3),Math.floor(2*n/3),n-1].map(i=>`<text x="${X(i)}" y="${H-8}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="middle">${esc(String(rows[i].date).slice(5))}</text>`).join("");
+  // spike markers: days > 2x median
+  const sorted=[...vs].sort((a,b)=>a-b), med=sorted[Math.floor(sorted.length/2)]||1;
+  const spikes=rows.map((r,i)=>({r,i})).filter(({r})=>Number(r[key])>2*med && Number(r[key])>0)
+    .map(({r,i})=>`<circle cx="${X(i)}" cy="${Y(Number(r[key]))}" r="3.5" fill="#F59E0B"><title>${esc(r.date)}: ${fmt(r[key])}</title></circle>`).join("");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="time series">
+    ${ticks}
+    <polygon points="${area}" fill="#22C55E" opacity="0.10"/>
+    <polyline points="${line}" fill="none" stroke="#22C55E" stroke-width="1.6"/>
+    ${spikes}${xl}
+  </svg>
+  <div class="legend"><span><i style="background:#22C55E"></i>daily records</span><span><b style="background:#F59E0B;border-radius:50%"></b>wave days (&gt;2× median)</span></div>`;
+}
+
+function hbars(el, items, opts={}){
+  if(!items||!items.length){ el.innerHTML='<p style="color:var(--gray)">no data</p>'; return; }
+  const max=Math.max(...items.map(i=>Number(i.n||0)))||1;
+  el.innerHTML=items.map(i=>`
+    <div class="hbar"><div class="lab" title="${esc(i.lab)}">${esc(i.lab)}</div>
+    <div class="track"><div class="fill" style="width:${(Number(i.n)/max*100).toFixed(1)}%;${i.color?`background:${i.color}`:""}"></div></div>
+    <div class="n">${fmt(i.n)}</div></div>`).join("");
+}
+
+async function loadOverview(){
+  loadKpis();
+  try{
+    const [series, intel] = await Promise.all([api("/api/series"), api("/api/intel")]);
+    lineChart($("#storyChart"), series, "records", {h:240});
+    // per-port 30d totals via series endpoint? use a dedicated endpoint is cleaner:
+    fetch("/api/ports30").then(r=>r.json()).then(ports=>{
+      if(Array.isArray(ports)&&ports.length){
+        hbars($("#portBars"), ports.map(p=>({lab:":"+p.port, n:p.n, color:p.port==23?"#22C55E":"#3B82F6"})));
+      } else $("#portBars").innerHTML='<p style="color:var(--gray)">no data</p>';
+    }).catch(()=>{});
+    hbars($("#intelBars"), intel.labels.map(l=>({lab:l.label, n:l.n})));
+    // forecast-vs-realized chart from aot.forecasts
+    fetch("/api/fcscatter").then(r=>r.json()).then(fc=>{
+      if(Array.isArray(fc)&&fc.length) fcScatter($("#fcChart"), fc);
+    }).catch(()=>{});
+  }catch(e){ console.error(e); }
+}
+
+function fcScatter(el, rows){
+  const W=920,H=220,P={l:46,r:16,t:14,b:30};
+  const xs=rows.map(r=>String(r.as_of));
+  const ratios=rows.map(r=>Number(r.ratio||0));
+  const hi=Math.max(...ratios,1.5)*1.1;
+  const X=i=>P.l+(W-P.l-P.r)*i/Math.max(1,rows.length-1);
+  const Y=v=>P.t+(H-P.t-P.b)*(1-Math.min(v,hi)/hi);
+  const pts=rows.map((r,i)=>{
+    const c=Number(r.ratio)>=1.25?"#F59E0B":"#22C55E";
+    return `<circle cx="${X(i)}" cy="${Y(Number(r.ratio))}" r="4" fill="${c}" opacity=".85"><title>${esc(r.as_of)} port ${esc(r.port)}: ${Number(r.ratio).toFixed(2)}×</title></circle>`;
+  }).join("");
+  const thr=Y(1.25);
+  const xl=rows.map((r,i)=> i%Math.ceil(rows.length/8)===0?`<text x="${X(i)}" y="${H-10}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="middle">${esc(String(r.as_of).slice(5))}</text>`:"").join("");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="forecast p90 ratios over time">
+    <line x1="${P.l}" y1="${thr}" x2="${W-P.r}" y2="${thr}" stroke="#EF4444" stroke-dasharray="4 4"/>
+    <text x="${W-P.r}" y="${thr-5}" fill="#EF4444" font-size="9" font-family="monospace" text-anchor="end">1.25× escalation threshold</text>
+    ${pts}${xl}
+    <text x="${P.l-6}" y="${P.t+8}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="end">${hi.toFixed(1)}×</text>
+    <text x="${P.l-6}" y="${H-P.b}" fill="#6B7280" font-size="9" font-family="monospace" text-anchor="end">0</text>
+  </svg>
+  <div class="legend"><span><b style="background:#22C55E;border-radius:50%"></b>normal</span><span><b style="background:#F59E0B;border-radius:50%"></b>above 1.25× threshold</span></div>`;
+}
+
+/* ---------------- timeline ---------------- */
+async function loadTimeline(){
+  try{
+    const rows = await api("/api/timeline");
+    $("#timeline").innerHTML = rows.map(r=>`
+      <li>
+        <div class="tt">${esc(String(r.ts).slice(0,19).replace("T"," "))}</div>
+        <div class="nd"><span class="dot ${esc(r.event)}"></span></div>
+        <div class="tx"><span class="ev ${esc(r.event)}">${esc(r.event)}</span>
+          ${r.port?`port :${esc(r.port)} `:""}${r.action?`→ ${esc(r.action)} `:""}
+          ${r.id?`<span style="color:var(--gray)">${esc(r.id)}</span>`:""}
+          ${r.actor?`<span style="color:var(--gray)">by ${esc(r.actor)}</span>`:""}
+        </div>
+      </li>`).join("");
+  }catch(e){ $("#timeline").innerHTML=`<li style="color:var(--danger)">${esc(e)}</li>`; }
+}
+$("#trefresh").onclick=loadTimeline;
+
+/* ---------------- topology ---------------- */
+function loadTopology(){
+  $("#topo").innerHTML = `
+  <svg viewBox="0 0 980 430" role="img" aria-label="agent pipeline topology">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/>
+      </marker>
+      <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#22C55E"/>
+      </marker>
+    </defs>
+
+    <!-- data sources -->
+    <g class="node"><rect x="20" y="30" width="170" height="56" rx="6"/>
+      <text x="36" y="53">ISC DShield API</text><text class="t2" x="36" y="70">21 ports · 1,434 days</text></g>
+    <g class="node"><rect x="20" y="110" width="170" height="56" rx="6"/>
+      <text x="36" y="133">ClickHouse (chdb)</text><text class="t2" x="36" y="150">attacks · forecasts · intel</text></g>
+    <g class="node"><rect x="20" y="190" width="170" height="56" rx="6"/>
+      <text x="36" y="213">DShield intel feed</text><text class="t2" x="36" y="230">393k labeled IPs</text></g>
+    <g class="node"><rect x="20" y="270" width="170" height="56" rx="6"/>
+      <text x="36" y="293">mitre-mcp</text><text class="t2" x="36" y="310">ATT&amp;CK technique guardrail</text></g>
+
+    <!-- orchestrator -->
+    <g class="node"><rect x="270" y="150" width="190" height="76" rx="6" style="stroke:#22C55E"/>
+      <text x="288" y="176" style="fill:#22C55E">Orchestrator</text>
+      <text class="t2" x="288" y="194">Mistral Large 4</text>
+      <text class="t2" x="288" y="209">plans · routes · records</text></g>
+
+    <!-- agents -->
+    <g class="node"><rect x="540" y="40" width="190" height="64" rx="6"/>
+      <text x="558" y="64">Forecaster</text><text class="t2" x="558" y="82">Timestral-123M</text><text class="t2" x="558" y="96">p10 / median / p90 band</text></g>
+    <g class="node"><rect x="540" y="140" width="190" height="64" rx="6"/>
+      <text x="558" y="164">Context</text><text class="t2" x="558" y="182">ATT&amp;CK + geo/ASN</text><text class="t2" x="558" y="196">intensity · sources</text></g>
+    <g class="node"><rect x="540" y="240" width="190" height="64" rx="6"/>
+      <text x="558" y="264">Decider</text><text class="t2" x="558" y="282">prescription + uncertainty</text><text class="t2" x="558" y="296">ask_human is first-class</text></g>
+
+    <!-- outputs -->
+    <g class="node"><rect x="800" y="120" width="160" height="64" rx="6" style="stroke:#F59E0B"/>
+      <text x="818" y="144" style="fill:#F59E0B">Human gate</text><text class="t2" x="818" y="162">approve / reject / answer</text><text class="t2" x="818" y="176">TTY confirmation</text></g>
+    <g class="node"><rect x="800" y="220" width="160" height="56" rx="6" style="stroke:#3B82F6"/>
+      <text x="818" y="244" style="fill:#3B82F6">Langfuse</text><text class="t2" x="818" y="262">trace per run · scores</text></g>
+    <g class="node"><rect x="540" y="340" width="190" height="56" rx="6"/>
+      <text x="558" y="364">Execute (dry run)</text><text class="t2" x="558" y="382">nothing real-world unsupervised</text></g>
+
+    <!-- edges -->
+    <path class="edge" d="M190,58 C230,58 230,170 270,175" marker-end="url(#arr)"/>
+    <path class="edge" d="M190,138 C230,138 230,180 270,185" marker-end="url(#arr)"/>
+    <path class="edge" d="M190,218 C230,218 235,200 270,195" marker-end="url(#arr)"/>
+    <path class="edge" d="M190,298 C300,298 300,226 330,226" marker-end="url(#arr)"/>
+    <path class="edge hot" d="M460,170 C500,150 500,85 540,75" marker-end="url(#arrg)"/>
+    <path class="edge hot" d="M460,188 L540,172" marker-end="url(#arrg)"/>
+    <path class="edge hot" d="M460,205 C500,225 500,260 540,268" marker-end="url(#arrg)"/>
+    <path class="edge" d="M730,72 C770,90 770,130 800,140" marker-end="url(#arr)"/>
+    <path class="edge" d="M730,172 C760,165 770,155 800,150" marker-end="url(#arr)"/>
+    <path class="edge" d="M730,272 C770,265 770,250 800,246" marker-end="url(#arr)"/>
+    <path class="edge" d="M635,304 C635,325 635,330 635,340" marker-end="url(#arr)"/>
+    <text x="490" y="40" fill="#6B7280" font-size="10" font-family="monospace">1 plan → 2 forecast → 3 context → 4 decide → 5 human → 6 dry-run</text>
+  </svg>
+  <p style="color:var(--gray);font-size:12px;max-width:760px;margin:10px auto 0">
+    Every proposal you see in Operations was produced by this pipeline: the orchestrator plans, the forecaster
+    runs Timestral over ClickHouse SQL, the context agent verifies ATT&amp;CK techniques via mitre-mcp and pulls
+    intel labels, the decider prescribes an action — or stops and asks. The human gate decides; execute is a dry run.</p>`;
+}
+
+/* ---------------- boot ---------------- */
+loadList();
+loadKpis();
+</script>
+</body>
+</html>

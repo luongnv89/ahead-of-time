@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Ahead of Time — operator dashboard + chatbox.
+
+Stdlib only (http.server). Serves a single dark page and a small JSON API:
+
+  GET  /                      the dashboard page
+  GET  /api/proposals         recent proposal summaries (aot.events, newest first)
+  GET  /api/proposal/<id>     full detail: payload, forecast band + actuals, chat log
+  POST /api/chat              {"text": "..."} -> maps to aot_agent_full.py commands
+
+Actions (approve/reject/answer/execute/score) are recorded through
+aot_agent_full.py, never by writing to the database directly.
+
+Human-gate constraint (AGENTS.md #1): approve/reject must be a human act at a
+TTY. The UI requires the operator to type their name and the CLI refuses
+non-TTY stdin — this server spawns the CLI under a PTY and sends the typed
+confirmation ("approve <id>"). It only records what the operator submitted;
+the server itself never decides. execute/score/answer have no TTY gate and
+run as plain subprocesses.
+
+Run:  ../.venv/bin/python server.py [--port 8000]   # from dashboard/, or:
+      .venv/bin/python dashboard/server.py          # from the repo root
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pty
+import re
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+CHDB = REPO / "aot.chdb"
+AGENT = REPO / "aot_agent_full.py"
+ASSETS = REPO / "assets"
+PY = sys.executable
+PAGE = (HERE / "index.html").read_bytes()
+
+ID_RE = re.compile(r"^[0-9a-f]{6,12}$")
+NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+
+
+# ---------------------------------------------------------------- data layer
+def query(sql: str) -> list[dict]:
+    from chdb import session as chs
+
+    s = chs.Session(str(CHDB))
+    raw = s.query(sql, "JSONEachRow").bytes().decode()
+    return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+def latest_payload_rows(id_: str) -> list[dict]:
+    """All events for a proposal id, newest first."""
+    return query(
+        f"SELECT ts, event, actor, payload FROM aot.events "
+        f"WHERE id = '{id_}' ORDER BY ts DESC LIMIT 20"
+    )
+
+
+def list_proposals(limit: int = 30) -> list[dict]:
+    rows = query(
+        "SELECT id, argMax(event, ts) AS status, max(ts) AS last_ts, "
+        "any(port) AS port, any(action) AS action, any(reason) AS reason, "
+        "any(confidence) AS confidence, any(question) AS question, "
+        "any(as_of) AS as_of, count() AS events "
+        "FROM ("
+        "  SELECT id, ts, event, actor,"
+        "    JSONExtract(payload, 'port', 'Nullable(Int32)') AS port,"
+        "    JSONExtract(payload, 'proposal', 'action', 'Nullable(String)') AS action,"
+        "    JSONExtract(payload, 'proposal', 'reason', 'Nullable(String)') AS reason,"
+        "    JSONExtract(payload, 'proposal', 'confidence', 'Nullable(String)') AS confidence,"
+        "    JSONExtract(payload, 'proposal', 'question', 'Nullable(String)') AS question,"
+        "    JSONExtract(payload, 'as_of', 'Nullable(String)') AS as_of "
+        "  FROM aot.events"
+        ") GROUP BY id ORDER BY last_ts DESC LIMIT {n}".format(n=int(limit))
+    )
+    # A proposal's status = newest event; but 'eval' rows are scored replays.
+    for r in rows:
+        r["ts"] = str(r.pop("last_ts"))  # keep the field name the UI expects
+    return rows
+
+
+def proposal_detail(id_: str) -> dict:
+    rows = latest_payload_rows(id_)
+    if not rows:
+        return {}
+    events = []
+    payload = None
+    for r in rows:
+        try:
+            p = json.loads(r["payload"]) if r["payload"] else None
+        except (ValueError, TypeError):
+            p = None
+        events.append({"ts": str(r["ts"]), "event": r["event"], "actor": r["actor"]})
+        # the richest pending-style payload (has forecast) wins for detail
+        if payload is None and p and "forecast" in p:
+            payload = p
+    if payload is None:  # fall back to newest parseable payload
+        for r in rows:
+            try:
+                payload = json.loads(r["payload"])
+                break
+            except (ValueError, TypeError):
+                continue
+    detail = {"id": id_, "events": events, "payload": payload or {}}
+
+    # Actuals after the forecast window, when data allows: the port series
+    # around as_of. (aot.attacks.date is Date.)
+    p = payload or {}
+    port, as_of = p.get("port"), p.get("as_of")
+    if port and as_of:
+        try:
+            series = query(
+                f"SELECT toString(date) AS date, records FROM aot.attacks "
+                f"WHERE port = {int(port)} AND date >= toDate('{as_of}') - 7 "
+                f"AND date <= toDate('{as_of}') + 14 ORDER BY date"
+            )
+            detail["actuals"] = series
+        except Exception:
+            detail["actuals"] = []
+    return detail
+
+
+# ------------------------------------------------------- visualization endpoints
+def overview_stats() -> dict:
+    """Summary KPIs for the dashboard header cards."""
+    rows = query(
+        "SELECT count(DISTINCT port) AS total_ports, min(date) AS first_date, max(date) AS last_date, "
+        "sum(records) AS total_records, sum(sources) AS total_sources "
+        "FROM aot.attacks"
+    )
+    s = rows[0] if rows else {}
+    props = query(
+        "SELECT status, count() AS n FROM ("
+        "  SELECT id, argMax(event, ts) AS status FROM aot.events GROUP BY id"
+        ") GROUP BY status"
+    )
+    by_status = {r["status"]: int(r["n"]) for r in props}
+    fc = query("SELECT count() AS n, avg(p90_peak_ratio) AS avg_ratio FROM aot.forecasts")
+    f = fc[0] if fc else {}
+    return {
+        "ports": int(s.get("total_ports", 0)),
+        "days": f"{s.get('first_date', '?')} → {s.get('last_date', '?')}",
+        "total_records": int(s.get("total_records", 0)),
+        "proposals": by_status,
+        "forecasts_logged": int(f.get("n", 0)),
+        "avg_p90_ratio": float(f.get("avg_ratio", 0) or 0),
+    }
+
+
+def series_data(days: int = 90) -> list[dict]:
+    """Daily totals across all ports for the last N days — the 'story' chart."""
+    rows = query(
+        f"SELECT date, sum(records) AS records, sum(sources) AS sources, sum(targets) AS targets "
+        f"FROM aot.attacks GROUP BY date ORDER BY date DESC LIMIT {int(days)}"
+    )
+    rows.reverse()
+    return rows
+
+
+def timeline_events(limit: int = 50) -> list[dict]:
+    """Event timeline: proposals + scores + executions in order."""
+    rows = query(
+        f"SELECT ts, event, actor, id, "
+        f"JSONExtract(payload, 'port', 'Nullable(Int32)') AS port, "
+        f"JSONExtract(payload, 'proposal', 'action', 'Nullable(String)') AS action, "
+        f"JSONExtract(payload, 'proposal', 'confidence', 'Nullable(String)') AS confidence "
+        f"FROM aot.events ORDER BY ts DESC LIMIT {int(limit)}"
+    )
+    return rows
+
+
+def intel_summary() -> dict:
+    """DShield intel feed summary: label counts + top countries if ipinfo exists."""
+    labels = query("SELECT label, count() AS n FROM aot.intel GROUP BY label ORDER BY n DESC LIMIT 12")
+    total = query("SELECT count() AS n FROM aot.intel")
+    n = int(total[0]["n"]) if total else 0
+    countries = []
+    try:
+        countries = query(
+            "SELECT country, count() AS n FROM aot.ipinfo GROUP BY country ORDER BY n DESC LIMIT 10"
+        )
+    except Exception:
+        pass
+    return {"total_ips": n, "labels": labels, "countries": countries}
+
+
+def ports30() -> list[dict]:
+    """Per-port 30-day record totals, hottest first."""
+    rows = query(
+        "SELECT port, sum(records) AS n FROM aot.attacks "
+        "WHERE date >= today() - 30 GROUP BY port ORDER BY n DESC"
+    )
+    return [{"port": int(r["port"]), "n": int(r["n"])} for r in rows]
+
+
+def fcscatter() -> list[dict]:
+    """Forecast p90 peak ratio per logged forecast, chronological."""
+    rows = query(
+        "SELECT toString(as_of) AS as_of, port, p90_peak_ratio AS ratio "
+        "FROM aot.forecasts ORDER BY as_of"
+    )
+    return [{"as_of": r["as_of"], "port": int(r["port"]), "ratio": float(r["ratio"] or 0)} for r in rows]
+
+
+# ------------------------------------------------------------ action runner
+def run_cli(args: list[str], timeout: int = 90, feed: str | None = None) -> dict:
+    """Run the agent CLI. feed=text writes into a PTY (for the typed
+    approve/reject confirmation, which requires a TTY)."""
+    cmd = [PY, str(AGENT), *args]
+    try:
+        if feed is None:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(REPO))
+            return {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
+        # PTY path: spawn under pty, write confirmation when prompted.
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave,
+                                cwd=str(REPO), text=True)
+        os.close(slave)
+        out = b""
+        fed = False
+        while True:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            out += chunk
+            if not fed and b"Type '" in out:
+                os.write(master, (feed + "\n").encode())
+                fed = True
+        proc.wait(timeout=timeout)
+        os.close(master)
+        text = out.decode(errors="replace")
+        return {"ok": proc.returncode == 0, "output": text.strip()}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "output": f"timed out after {timeout}s"}
+    except Exception as e:  # noqa: BLE001 — surface any failure in the chat log
+        return {"ok": False, "output": f"{type(e).__name__}: {e}"}
+
+
+# ---------------------------------------------------------------- chat rules
+# Explicit, keyword-based mapping to CLI commands. Order matters; first hit wins.
+def handle_chat(text: str) -> str:
+    t = text.strip()
+    low = t.lower()
+
+    m = re.fullmatch(r"(?:propose|forecast|run)\s+(?:port\s+)?(\d{1,5})(?:\s+as\s+of\s+(\d{4}-\d{2}-\d{2}))?", low)
+    if m:
+        args = ["propose", "--port", m.group(1)]
+        if m.group(2):
+            args += ["--as-of", m.group(2)]
+        out = run_cli(args, timeout=120)
+        return out["output"]
+
+    if low.startswith(("propose", "forecast")):
+        return ("couldn't parse that. try:  propose 23   |   propose port 445 as of 2026-11-20")
+
+    m = re.fullmatch(r"(?:approve|reject)\s+([0-9a-f]{6,12})", low)
+    if m:
+        return "approve and reject need a human name:  approve <id> as <name>"
+
+    m = re.fullmatch(r"(?:approve|reject)\s+([0-9a-f]{6,12})\s+(?:as|by)\s+([A-Za-z0-9_.-]{1,32})", low)
+    if m:
+        id_, name = m.group(1), m.group(2)
+        verb = "approve" if low.startswith("approve") else "reject"
+        out = run_cli([verb, id_, "--by", name], feed=f"{verb} {id_}")
+        return out["output"]
+
+    m = re.fullmatch(r'answer\s+([0-9a-f]{6,12})\s+(?:as|by)\s+([A-Za-z0-9_.-]{1,32})\s*:\s*(.+)', low, re.DOTALL)
+    if m:
+        id_, name, ans = m.group(1), m.group(2), text.strip()
+        # re-extract original-case answer text from the raw input
+        idx = ans.lower().find(f"as {name.lower()} :")
+        if idx == -1:
+            idx = ans.lower().find(f"by {name.lower()} :")
+        ans_text = ans[idx + len(f"as {name}") + 1:].strip() if idx != -1 else ans
+        out = run_cli(["answer", id_, "--by", name, "--text", ans_text], timeout=60)
+        return out["output"]
+
+    m = re.fullmatch(r"(?:execute|score)\s+([0-9a-f]{6,12})", low)
+    if m:
+        out = run_cli([low.split()[0], m.group(1)], timeout=60)
+        return out["output"]
+
+    if low.startswith("what happened") or low.startswith("status"):
+        out = run_cli(["log"], timeout=60)
+        return out["output"]
+
+    if low.startswith("help"):
+        return (
+            "chat commands (all run through aot_agent_full.py):\n"
+            "  propose 23                     — new forecast + proposal for a port\n"
+            "  propose 445 as of 2026-11-20   — with a specific as-of date\n"
+            "  approve <id> as <name>         — human gate: types the confirmation for you\n"
+            "  reject <id> as <name>\n"
+            "  answer <id> as <name> : <text> — answer an ask_human question\n"
+            "  execute <id>                   — dry run of an approved proposal\n"
+            "  score <id>                     — push Langfuse scores\n"
+            "  what happened                  — proposal log"
+        )
+
+    return f"no mapping for “{t}” — try 'help' for the command list."
+
+
+# ------------------------------------------------------------------ http glue
+class Handler(BaseHTTPRequestHandler):
+    server_version = "AOTDashboard/1.0"
+
+    def _send(self, code: int, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, obj, code: int = 200):
+        self._send(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
+
+    def _send_asset(self, path: str):
+        """Serve static files from assets/ directory."""
+        rel = path[8:]  # strip /assets/
+        fpath = (ASSETS / rel).resolve()
+        # security: must be within ASSETS
+        if not str(fpath).startswith(str(ASSETS.resolve())) or not fpath.is_file():
+            self._send(404, b"not found", "text/plain")
+            return
+        ctype = {
+            ".svg": "image/svg+xml",
+            ".png": "image/png",
+            ".ico": "image/x-icon",
+            ".html": "text/html; charset=utf-8",
+        }.get(fpath.suffix, "application/octet-stream")
+        self._send(200, fpath.read_bytes(), ctype)
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        try:
+            if path == "/":
+                self._send(200, PAGE, "text/html; charset=utf-8")
+            elif path.startswith("/assets/"):
+                self._send_asset(path)
+            elif path == "/api/proposals":
+                self._json(list_proposals())
+            elif path.startswith("/api/proposal/"):
+                id_ = path.rsplit("/", 1)[1]
+                if not ID_RE.match(id_):
+                    self._json({"error": "bad id"}, 400)
+                    return
+                d = proposal_detail(id_)
+                self._json(d if d else {"error": "not found"}, 200 if d else 404)
+            elif path == "/api/overview":
+                self._json(overview_stats())
+            elif path == "/api/series":
+                self._json(series_data())
+            elif path == "/api/timeline":
+                self._json(timeline_events())
+            elif path == "/api/intel":
+                self._json(intel_summary())
+            elif path == "/api/ports30":
+                self._json(ports30())
+            elif path == "/api/fcscatter":
+                self._json(fcscatter())
+            else:
+                self._json({"error": "not found"}, 404)
+        except Exception as e:  # noqa: BLE001
+            self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if path != "/api/chat":
+            self._json({"error": "not found"}, 404)
+            return
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            body = json.loads(self.rfile.read(n) or b"{}")
+            text = str(body.get("text", ""))[:2000]
+            if not text.strip():
+                self._json({"reply": "empty message"})
+                return
+            self._json({"reply": handle_chat(text)})
+        except Exception as e:  # noqa: BLE001
+            self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def log_message(self, format, *args):  # quiet, one line
+        sys.stderr.write("[aot] %s %s\n" % (self.address_string(), format % args))
+
+
+def main():
+    port = 8000
+    if "--port" in sys.argv:
+        port = int(sys.argv[sys.argv.index("--port") + 1])
+    if not CHDB.exists():
+        sys.exit(f"missing {CHDB} — run '../.venv/bin/python aot_agent_full.py load' first")
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"Ahead of Time dashboard: http://127.0.0.1:{port}   (ctrl-c to stop)")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
